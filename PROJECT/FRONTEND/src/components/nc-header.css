@@ -1,0 +1,613 @@
+/* ==========================================================================
+   PCSTORE — 3-Tier Header Layout with Original PCSTORE Color Palette
+   (#1A1A1A topbar, #FFFFFF main/nav, #F4F6F8 search, #D70018 primary accent)
+   ========================================================================== */
+
+.nc-promo-bar {
+  display: block;
+  width: 100%;
+  background: #1a1a1a;
+  border-bottom: 1px solid #2a2a2a;
+  text-decoration: none;
+  color: #ffffff;
+}
+
+.nc-promo-inner {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 5px 16px;
+  flex-wrap: wrap;
+}
+
+.nc-promo-text {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #f3f4f6;
+}
+
+.nc-promo-highlight {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #ffd400;
+}
+
+.nc-promo-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 11px;
+  border-radius: 4px;
+  background: #d70018;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.nc-promo-bar:hover .nc-promo-cta {
+  background: #b80014;
+  transform: translateY(-1px);
+}
+
+/* Sticky Wrapper (Main Header + Category Bar) */
+.nc-header-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  width: 100%;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  transition: box-shadow 0.2s ease;
+}
+
+.nc-header-wrap.is-scrolled {
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+/* Tier 2: Crisp White Main Header Bar */
+.nc-header-main-bar {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+.nc-header-main {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+.nc-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.nc-mobile-trigger {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-size: 19px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.nc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: #1a1a1a;
+}
+
+.nc-brand-emblem {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nc-brand-wordmark {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #1a1a1a;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.nc-brand-wordmark span {
+  color: #d70018;
+}
+
+.nc-pin-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid #e5e7eb;
+  background: #f4f6f8;
+  color: #d70018;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.nc-pin-btn:hover {
+  background: #fef2f2;
+  border-color: #d70018;
+  transform: translateY(-1px);
+}
+
+/* Center Light Search Bar */
+.nc-search-form {
+  flex: 1;
+  max-width: 470px;
+  min-width: 200px;
+  height: 40px;
+  background: #f4f6f8;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  padding: 0 4px 0 14px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.nc-search-form:focus-within {
+  background: #ffffff;
+  border-color: #d70018;
+}
+
+.nc-search-form input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13.5px;
+  color: #1a1a1a;
+  min-width: 0;
+}
+
+.nc-search-form input::placeholder {
+  color: #6b7280;
+}
+
+.nc-search-clear {
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 6px;
+  cursor: pointer;
+}
+
+.nc-search-btn {
+  width: 36px;
+  height: 32px;
+  border: none;
+  background: #d70018;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.nc-search-btn:hover {
+  background: #b80014;
+}
+
+/* Right Action Icons (Vertical Icon + Label) */
+.nc-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.nc-action-item {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-decoration: none;
+  color: #1a1a1a;
+  padding: 4px 7px;
+  border-radius: 8px;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.nc-action-item:hover {
+  background: #fef2f2;
+  color: #d70018;
+}
+
+.nc-action-icon {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #1a1a1a;
+}
+
+.nc-action-item:hover .nc-action-icon {
+  color: #d70018;
+}
+
+.nc-action-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: inherit;
+  line-height: 1.15;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nc-action-badge {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #d70018;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(215, 0, 24, 0.35);
+}
+
+.nc-role-pill {
+  position: absolute;
+  top: -6px;
+  right: -14px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #d70018;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.nc-avatar-mini {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #e5e7eb;
+  display: block;
+}
+
+/* Account Dropdown (when signed in) */
+.nc-account-wrap {
+  position: relative;
+}
+
+.nc-action-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.nc-account-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 225px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  padding: 6px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nc-account-wrap:hover .nc-account-dropdown,
+.nc-account-wrap.is-open .nc-account-dropdown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.nc-account-drop-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid #eef0f3;
+  margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nc-account-drop-head strong {
+  font-size: 13.5px;
+  color: #1a1a1a;
+}
+
+.nc-account-drop-head span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #d70018;
+  text-transform: uppercase;
+}
+
+.nc-account-dropdown a,
+.nc-account-logout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #1a1a1a;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.nc-account-dropdown a:hover {
+  background: #f4f6f8;
+  color: #d70018;
+}
+
+.nc-account-dropdown a.is-accent {
+  background: #fef2f2;
+  color: #d70018;
+}
+
+.nc-account-logout {
+  margin-top: 4px;
+  border-top: 1px solid #eef0f3;
+  border-radius: 0 0 7px 7px;
+  color: #dc2626;
+}
+
+.nc-account-logout:hover {
+  background: #fef2f2;
+}
+
+/* Floating Support CSKH Button (cleanly stacked between ChatAssistant and Back-to-top) */
+.nc-float-support {
+  position: fixed;
+  right: 22px;
+  bottom: 86px;
+  z-index: 890;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1a1a1a;
+  border: 1.5px solid #e5e7eb;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.nc-float-support:hover {
+  background: #d70018;
+  color: #ffffff;
+  border-color: #d70018;
+  transform: translateY(-2px);
+}
+
+.p1-back-to-top.nc-back-to-top {
+  bottom: 140px;
+}
+
+/* Tier 3: Clean Light Category Navigation Strip */
+.nc-nav-bar {
+  background: #f9fafb;
+  border-top: 1px solid #eef0f3;
+}
+
+.nc-nav-inner {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+/* Primary Red "DANH MỤC SẢN PHẨM" Pill Button */
+.nc-mega-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.nc-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 6px;
+  background: #d70018;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.nc-cat-pill:hover,
+.nc-mega-wrap.is-open .nc-cat-pill {
+  background: #b80014;
+}
+
+.nc-mega-wrap .p1-mega-dropdown {
+  top: 100%;
+  left: 0;
+}
+
+.nc-mega-wrap:hover .p1-mega-dropdown,
+.nc-mega-wrap.is-open .p1-mega-dropdown {
+  display: grid;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+/* Inline Category Links */
+.nc-nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nc-nav-links::-webkit-scrollbar {
+  display: none;
+}
+
+.nc-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: #1a1a1a;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nc-nav-link:hover {
+  background: #fef2f2;
+  color: #d70018;
+}
+
+.nc-nav-caret {
+  font-size: 10px;
+  opacity: 0.65;
+  margin-left: -2px;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1120px) {
+  .nc-header-actions {
+    gap: 10px;
+  }
+  .nc-action-label {
+    font-size: 11px;
+  }
+  .nc-brand-wordmark {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 960px) {
+  .nc-mobile-trigger {
+    display: inline-flex;
+  }
+  .nc-nav-bar {
+    display: none;
+  }
+  .nc-pin-btn,
+  .nc-hide-md {
+    display: none;
+  }
+  .nc-header-main {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .nc-promo-text,
+  .nc-promo-highlight {
+    font-size: 12px;
+  }
+  .nc-promo-cta {
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+  .nc-header-main {
+    flex-wrap: wrap;
+    padding: 8px 0 10px;
+  }
+  .nc-search-form {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+    height: 38px;
+  }
+  .nc-action-label {
+    display: none;
+  }
+}
+
+.nc-search-form { position: relative; overflow: visible; }
+.nc-search-results {
+  position: absolute; inset: calc(100% + 6px) 0 auto; z-index: 40;
+  list-style: none; margin: 0; padding: 5px; border: 1px solid #d8dee6;
+  border-radius: 10px; background: white; color: #172331;
+  max-height: min(58vh, 390px); overflow-y: auto; box-shadow: 0 8px 24px #17233126;
+}
+.nc-search-results li { display: flex; align-items: center; gap: 10px; padding: 8px; cursor: pointer; border-radius: 6px; }
+.nc-search-results li:hover, .nc-search-results [aria-selected="true"] { background: #eff4f8; }
+.nc-search-results img { object-fit: contain; flex-shrink: 0; }
+.nc-search-results strong, .nc-search-results small { display: block; text-align: left; }
+.nc-search-results strong { font-size: 13px; line-height: 1.35; }
+.nc-search-results small { color: #4c5867; margin-top: 3px; font-size: 12px; }

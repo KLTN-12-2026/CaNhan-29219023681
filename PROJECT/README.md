@@ -1,54 +1,61 @@
 # NOVA PC
 
-The project is separated into four modules:
+Website bán linh kiện máy tính, đặt lắp ráp và tư vấn cấu hình từ kho sản phẩm. Dự án gồm cửa hàng React/Vite, API ASP.NET Core, cơ sở dữ liệu PostgreSQL và dịch vụ FastAPI mẫu độc lập.
 
-| Folder | Responsibility |
-|---|---|
-| `FRONTEND/` | Responsive React/Vite storefront, campaign carousel and ads, promotions/coupons, catalog, product details, cart/checkout, PC Builder, assembly booking, AI Builder, customer account, order details/progress/cancellation/reorder, support chat, and demo admin |
-| `BACKEND/` | ASP.NET Core 8 API, EF Core data access, catalog, JWT account authentication, customer order history and cancellation, validated promotion codes, transactional orders, database-backed Admin product/inventory management, PC assembly requests, persisted support chat, and AI-service proxy |
-| `DATABASE/` | PostgreSQL schema, PC component specification tables, promotions, assembly requests, compatibility rules, and starter catalog |
-| `AISERVICE/` | FastAPI configuration recommender with budget and CPU/mainboard socket checks |
+## Cấu trúc dự án
 
-## Local development
+- `DATABASE/` là nơi duy nhất lưu schema, seed/migration SQL, catalog nguồn, dữ liệu demo, model/seeder EF Core và tài sản công khai trong `DATABASE/data`. Ảnh sản phẩm nằm chung trong `DATABASE/data/images/products`, tên file có tiền tố slug để tránh trùng. Frontend và Backend dùng catalog tại đây, không giữ bản sao trong `FRONTEND/src/data` hoặc `BACKEND/Data`.
+- `AISERVICE/` chứa logic tư vấn và tương thích AI dùng chung, giao diện AI của cửa hàng/quản trị và dịch vụ FastAPI mẫu. Những module được Backend biên dịch dùng liên kết từ `AISERVICE/dotnet`.
+- `BACKEND/` chứa API, xác thực, nghiệp vụ đơn hàng và cấu hình triển khai; không chứa model hoặc dữ liệu catalog.
+- `FRONTEND/` chứa phần khung cửa hàng, các trang nghiệp vụ và kiểm thử. Vite ánh xạ `@catalog` tới `DATABASE/storefront` và `@ai` tới `AISERVICE/web`.
 
-### 1. Initialize PostgreSQL
+## Chạy trên máy phát triển
 
-Create an empty PostgreSQL database and apply the starter schema:
+1. Cài .NET 10 SDK, Node.js và PostgreSQL. Tạo cơ sở dữ liệu rồi khởi tạo schema. Khi nâng cấp một cơ sở dữ liệu hiện có, sao lưu trước khi áp dụng schema.
 
-```sh
-psql "$DATABASE_URL" -f DATABASE/schema.sql
-```
+   ```sh
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f DATABASE/schema.sql
+   ```
 
-### 2. Start the API
+2. Thiết lập biến môi trường rồi chạy API. Dùng khóa JWT ngẫu nhiên tối thiểu 32 byte và giữ ngoài Git.
 
-Set `Jwt__Secret` to a unique random secret of at least 32 bytes in the environment or a secret manager. Never commit it to source control.
+   ```sh
+   export ConnectionStrings__DefaultConnection='Host=localhost;Port=5432;Database=novapc;Username=YOUR_DB_USER;Password=YOUR_LOCAL_PASSWORD'
+   export Jwt__Secret="$(openssl rand -hex 32)"
+   dotnet run --project BACKEND/NovaPc.Api.csproj
+   ```
 
-```sh
-export ConnectionStrings__DefaultConnection='Host=localhost;Port=5432;Database=novapc;Username=postgres;Password=YOUR_LOCAL_PASSWORD'
-dotnet run --project BACKEND/NovaPc.Api.csproj
-```
+3. Chạy cửa hàng tại cổng 5173. Chuyển tiếp `/api` đến cổng 5050 ở chế độ phát triển và xem trước.
 
-The API listens on `http://localhost:5000` when configured with `ASPNETCORE_URLS=http://localhost:5000`.
+   ```sh
+   cd FRONTEND
+   npm ci
+   cp .env.example .env.local
+   npm run dev
+   ```
 
-### 3. Start the AI service
+Backend tự nạp danh mục khởi đầu. Tài khoản và đơn hàng mẫu được tạo trong môi trường Development. Chế độ demo của frontend có thể bật bằng cách bỏ `VITE_API_BASE_URL`. AI Builder của cửa hàng lấy giá và tồn kho từ PostgreSQL. Dịch vụ FastAPI trong [AISERVICE](AISERVICE/README.md) có thể chạy riêng để thử danh mục mẫu.
 
-```sh
-cd AISERVICE
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8001
-```
+## Cấu hình triển khai
 
-### 4. Start the frontend
+- Thiết lập SMTP để gửi mã kích hoạt và đặt lại mật khẩu. Development có thể hiện mã thử nghiệm khi SMTP chưa cấu hình.
+- Khi phát hành frontend, định tuyến `/api` đến backend hoặc cấu hình `VITE_API_BASE_URL` với URL API. Sử dụng HTTPS, cấu hình CORS theo tên miền nếu chạy riêng và thiết lập thông tin Google OAuth hoặc Gemini nếu sử dụng.
+- Checkout hỗ trợ thanh toán khi nhận hàng hoặc tại showroom. Mã vận đơn do nhân viên nhập và tiến độ do cửa hàng cập nhật.
+- Quản trị viên có thể tạo và tải tệp sao lưu PostgreSQL khi máy chủ có `pg_dump` tương thích. Khôi phục qua công cụ PostgreSQL. Quản lý có thể xuất tập dữ liệu huấn luyện AI dạng JSONL.
+- Thanh toán điện tử, đồng bộ với hãng vận chuyển, gửi cảnh báo tự động và huấn luyện mô hình trực tiếp cần dịch vụ triển khai riêng.
 
-```sh
-cd FRONTEND
-npm install
-cp .env.example .env.local
-npm run dev
-```
+Xem hướng dẫn bổ sung trong [BACKEND](BACKEND/README.md) và [DATABASE](DATABASE/README.md).
 
-The frontend works without an API using its clearly labeled browser-only demo data. Configure `VITE_API_BASE_URL` to connect catalog, product details, checkout, account registration/login, order history, support chat, and AI recommendations to the backend.
+## Đối chiếu với chương II của khóa luận
 
-The API hashes passwords and signs 8-hour JWTs; configure a unique strong secret outside source control. Admin product, inventory, and order operations are role-protected; customers may cancel their own orders while they are awaiting confirmation, and eligible cancellations return reserved stock transactionally. Apply the updated `DATABASE/schema.sql` to existing databases to add the cancellation-reason column. Order progress currently reflects the store's order status and is not synchronized with a shipping carrier. The support assistant currently uses FAQ/catalog intent matching rather than a generative language model, and the AI recommender uses sample catalog data. Checkout supports cash on delivery and bank-transfer orders but does not yet verify payments through a gateway or bank webhook. Live catalog, shipping, payment, and generative-AI integrations still need to be configured and reviewed before production deployment.
+| Nhóm chức năng | Đã có trong web | Phần còn thiếu hoặc cần xác nhận khi triển khai |
+| --- | --- | --- |
+| Đăng ký, đăng nhập, tài khoản | OTP, Google OAuth, đổi và khôi phục mật khẩu, sổ địa chỉ, phân quyền theo vai trò | Cần thử email và OAuth bằng thông tin của cửa hàng. Chưa có bước reCAPTCHA sau ba lần sai. Refresh token dùng cookie HttpOnly, access token của giao diện còn dùng sessionStorage. |
+| Tra cứu và so sánh | Tìm theo tên, SKU, hãng, danh mục bằng tiếng Việt có hoặc không dấu. Bộ lọc kỹ thuật, so sánh tối đa bốn món cùng nhóm, làm nổi bật khác biệt. Bán chạy tính theo số lượng trong đơn đã giao. | Cần đo lại mục tiêu dưới một giây trên quy mô kho và lưu lượng triển khai. |
+| Giỏ hàng, đặt hàng và theo dõi | Giỏ và voucher trên trình duyệt tách theo tài khoản, chọn từng món, đặt COD hoặc nhận tại showroom, theo dõi trạng thái, hủy và mua lại. | Chưa đồng bộ toàn bộ thao tác giỏ giữa nhiều thiết bị. Phí giao hiện tính theo phương thức. Còn thiếu tích hợp cổng thanh toán, giữ kho 15 phút chờ giao dịch, tính phí và nhận trạng thái trực tiếp từ GHN/GHTK. |
+| AI Chat, AI Builder và PC Builder | Truy xuất tri thức sản phẩm, lọc yêu cầu riêng, kiểm tra socket, RAM, nguồn và kích thước, chuyển cấu hình sang giỏ và xuất PDF/Excel. | Thông số vật lý cần được nhập chính xác cho từng mẫu. Phân tích ngôn ngữ mở qua Gemini cần khóa dịch vụ. |
+| Xử lý đơn, tư vấn và bảo hành | Nhân viên xử lý đơn, nhập mã vận đơn, xem lịch sử, nhận phiếu hỗ trợ, trả lời, ghi chú và tạo yêu cầu đổi trả. Phiếu mới được phân lần lượt cho nhân viên đang trực. Khách có thể đóng và mở lại phiếu. | Chưa triển khai nhắc sau 15 phút và tự đóng sau 30 phút cho phiên live chat. Cần chính sách lưu trữ và sao lưu để bảo đảm thời hạn lưu lịch sử. |
+| Quản lý sản phẩm, tri thức và báo cáo | Sửa thông số cấu trúc, giá và tồn kho. Có đồng bộ vector, quản lý prompt, xuất dữ liệu huấn luyện, báo cáo doanh thu, tồn kho và xuất báo cáo. | Các kiểm tra kỹ thuật chính nằm trong mã nguồn. Không phải mọi quy tắc JSON nhập qua giao diện đều được thực thi động. Huấn luyện mô hình và đo chuyển đổi đầu cuối cần triển khai riêng. |
+| Người dùng, nhật ký và bảo trì | Có quản lý vai trò, thu hồi phiên, nhật ký thao tác và tạo bản sao PostgreSQL. | Chưa có quy trình khôi phục trực tiếp trên web có xác thực hai lớp, lịch sao lưu tự động hoặc gửi cảnh báo vận hành qua Telegram/email. |
+
+Sau khi sao lưu cơ sở dữ liệu đang dùng, áp dụng bản cập nhật trong `DATABASE/schema.sql` rồi khởi động lại backend. Trên PostgreSQL đã cài pgvector đúng phiên bản máy chủ, chạy thêm `DATABASE/enable_pgvector.sql` và đồng bộ vector tại trang quản lý AI để dùng chỉ mục HNSW. PostgreSQL thông thường dùng các vector chuẩn hóa lưu trong bảng `product_embeddings`.

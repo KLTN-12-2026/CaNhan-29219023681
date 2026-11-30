@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="title">
+  <title id="title">NOVA PC component placeholder</title>
+  <rect width="800" height="800" fill="#f3f5f8"/>
+  <rect x="160" y="160" width="480" height="360" rx="28" fill="#fff" stroke="#d7dde6" stroke-width="8"/>
+  <path d="M265 420h270M305 365h190M345 310h110" fill="none" stroke="#9aa7b8" stroke-linecap="round" stroke-width="18"/>
+  <circle cx="400" cy="585" r="14" fill="#2563eb"/>
+  <text x="400" y="670" fill="#344054" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle">NOVA PC · LINH KIỆN</text>
+</svg>

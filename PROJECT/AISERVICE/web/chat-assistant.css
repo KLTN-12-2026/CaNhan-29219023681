@@ -1,0 +1,564 @@
+/* ==========================================================================
+   UC07: AI CHATBOT SIDE DRAWER & INTERACTIVE PC BUILD WIDGET
+   Theme: nguyencongpc.vn (#F4F6F8, #FFFFFF, #D70018, #1A1A1A)
+   ========================================================================== */
+
+.uc7-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: 0;
+  background: #d70018;
+  color: #ffffff;
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(215, 0, 24, 0.36);
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.uc7-fab:hover {
+  background: #b90014;
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(215, 0, 24, 0.42);
+}
+
+.uc7-fab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Side Drawer ---------- */
+.uc7-drawer {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 440px;
+  height: 85vh;
+  max-height: 760px;
+  z-index: 50;
+  background: #f4f6f8;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 24px 56px rgba(17, 24, 39, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  animation: uc7-slide-in 0.22s ease-out;
+}
+
+@keyframes uc7-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.uc7-header {
+  background: linear-gradient(135deg, #1a1a1a 0%, #2b0a0e 70%, #4d0811 100%);
+  color: #ffffff;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.uc7-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.uc7-ai-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #d70018;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.uc7-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.uc7-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #d1d5db;
+}
+
+.uc7-online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+}
+
+.uc7-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.uc7-header-actions button {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.uc7-header-actions button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.uc7-toast {
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.uc7-toast.is-success {
+  background: #ecfdf5;
+  color: #047857;
+  border-bottom: 1px solid #a7f3d0;
+}
+
+.uc7-toast.is-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-bottom: 1px solid #fecaca;
+}
+
+/* ---------- Body & Bubbles ---------- */
+.uc7-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.uc7-msg-row {
+  display: flex;
+}
+
+.uc7-msg-row.is-user {
+  justify-content: flex-end;
+}
+
+.uc7-msg-row.is-ai {
+  justify-content: flex-start;
+}
+
+.uc7-bubble {
+  max-width: 92%;
+  border-radius: 12px;
+  padding: 11px 13px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.uc7-bubble.is-user {
+  background: #d70018;
+  color: #ffffff;
+  border-bottom-right-radius: 3px;
+}
+
+.uc7-bubble.is-ai {
+  background: #ffffff;
+  color: #1a1a1a;
+  border: 1px solid #e5e7eb;
+  border-bottom-left-radius: 3px;
+  box-shadow: 0 2px 6px rgba(17, 24, 39, 0.04);
+}
+
+.uc7-bubble-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* Quick Prompts */
+.uc7-quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.uc7-quick-pill {
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.uc7-quick-pill:hover {
+  border-color: #d70018;
+  color: #d70018;
+  background: #fef2f2;
+}
+
+/* Typing indicator */
+.uc7-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.uc7-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d70018;
+  animation: uc7-bounce 1.2s infinite ease-in-out;
+}
+
+.uc7-typing span:nth-child(2) { animation-delay: 0.15s; }
+.uc7-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+.uc7-typing em {
+  font-style: normal;
+  font-size: 12px;
+  color: #6b7280;
+  margin-left: 4px;
+}
+
+@keyframes uc7-bounce {
+  0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* ---------- Interactive PC Build Widget ---------- */
+.uc7-build-card {
+  margin-top: 10px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 13px;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.05);
+}
+
+.uc7-build-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.uc7-build-head strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1a1a1a;
+}
+
+.uc7-build-price {
+  font-size: 16px;
+  font-weight: 800;
+  color: #d70018;
+  white-space: nowrap;
+}
+
+.uc7-compat-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.uc7-compat-badge.is-ok {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.uc7-compat-badge.is-warn {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.uc7-parts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uc7-part-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.uc7-part-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.uc7-part-tag {
+  min-width: 42px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.uc7-part-image {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 3px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.uc7-part-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.uc7-part-name {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1a1a1a;
+  text-decoration: none;
+  line-height: 1.35;
+}
+
+.uc7-part-price {
+  flex: 0 0 auto;
+  color: #d70018;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.uc7-part-name:hover {
+  color: #d70018;
+  text-decoration: underline;
+}
+
+.uc7-part-spec {
+  display: block;
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.uc7-part-price {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1a1a1a;
+  white-space: nowrap;
+}
+
+.uc7-analysis-box {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  font-size: 12px;
+  color: #374151;
+  line-height: 1.45;
+}
+
+.uc7-build-ctas {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uc7-cta-primary,
+.uc7-cta-secondary {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.uc7-cta-primary {
+  border: 0;
+  background: #d70018;
+  color: #ffffff;
+}
+
+.uc7-cta-primary:hover:not(:disabled) {
+  background: #b90014;
+}
+
+.uc7-cta-secondary {
+  border: 1px solid #d70018;
+  background: #ffffff;
+  color: #d70018;
+}
+
+.uc7-cta-secondary:hover {
+  background: #fef2f2;
+}
+
+/* Feedback Bar */
+.uc7-feedback-bar {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.uc7-feedback-btns {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.uc7-feedback-btns button {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.uc7-feedback-btns button.is-selected {
+  border-color: #d70018;
+  background: #fef2f2;
+}
+
+/* ---------- Footer Composer ---------- */
+.uc7-footer {
+  background: #ffffff;
+  border-top: 1px solid #e5e7eb;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.uc7-footer textarea {
+  flex: 1;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  resize: none;
+  outline: none;
+  max-height: 110px;
+}
+
+.uc7-footer textarea:focus {
+  border-color: #d70018;
+}
+
+.uc7-send-btn {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 0;
+  background: #d70018;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.uc7-send-btn:hover:not(:disabled) {
+  background: #b90014;
+}
+
+.uc7-send-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Mobile (375px safe, full-width 100dvh) ---------- */
+@media (max-width: 640px) {
+  .uc7-fab {
+    right: 14px;
+    bottom: 14px;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .uc7-fab-label {
+    display: none;
+  }
+
+  .uc7-drawer {
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+}

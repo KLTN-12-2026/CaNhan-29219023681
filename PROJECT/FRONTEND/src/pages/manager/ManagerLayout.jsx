@@ -1,0 +1,155 @@
+import { useMemo, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { logoutAccount } from "../../services/api.js";
+import "../staff/staff.css";
+
+function getManagerUser() {
+  try {
+    const raw = localStorage.getItem("nova-profile");
+    const parsed = raw ? JSON.parse(raw) : null;
+    const role = (sessionStorage.getItem("nova-role") || "manager").toLowerCase();
+    return {
+      fullName: parsed?.name || "Quản lý PCSTORE",
+      roleLabel: role === "admin" ? "Quản trị viên" : "Quản lý",
+    };
+  } catch {
+    return { fullName: "Quản lý PCSTORE", roleLabel: "Quản lý" };
+  }
+}
+
+export function ManagerLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const user = useMemo(() => getManagerUser(), []);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const pageTitle = location.pathname.startsWith("/manager/ai")
+    ? "Quản trị Cơ Sở Tri thức & AI Tư vấn"
+    : location.pathname.startsWith("/manager/products")
+      ? "Quản lý Sản phẩm & Tồn kho"
+      : "Báo cáo Hoạt động Kinh doanh & Phân tích AI";
+
+  async function handleLogout() {
+    try {
+      await logoutAccount();
+    } catch {
+      // ignore
+    }
+    sessionStorage.removeItem("nova-access-token");
+    sessionStorage.removeItem("nova-auth-user");
+    sessionStorage.removeItem("nova-role");
+    window.dispatchEvent(new Event("nova-auth-changed"));
+    navigate("/login", { replace: true });
+  }
+
+  return (
+    <div className="stf-shell">
+      {mobileMenuOpen && (
+        <button
+          type="button"
+          className="stf-backdrop"
+          aria-label="Đóng menu"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      <aside className={`stf-sidebar ${mobileMenuOpen ? "is-open" : ""}`} aria-label="Điều hướng Quản lý">
+        <div className="stf-sidebar-head">
+          <div className="stf-brand-row">
+            <span className="stf-brand-logo">NC</span>
+            <div>
+              <div className="stf-brand-name">PCSTORE.VN</div>
+              <span className="stf-workspace-tag">MANAGER WORKSPACE</span>
+            </div>
+          </div>
+          <button type="button" className="stf-mobile-close" onClick={() => setMobileMenuOpen(false)}>✕</button>
+        </div>
+
+        <nav className="stf-nav">
+          <NavLink
+            to="/manager/reports"
+            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <span className="stf-nav-icon">📈</span>
+            <span className="stf-nav-label">Báo cáo Kinh doanh</span>
+          </NavLink>
+
+          <NavLink
+            to="/manager/ai"
+            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <span className="stf-nav-icon">🤖</span>
+            <span className="stf-nav-label">Quản trị AI &amp; Tri thức</span>
+          </NavLink>
+
+          <NavLink
+            to="/manager/products"
+            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <span className="stf-nav-icon">🖥️</span>
+            <span className="stf-nav-label">Quản lý Sản phẩm</span>
+          </NavLink>
+
+          <NavLink
+            to="/staff/orders"
+            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <span className="stf-nav-icon">📦</span>
+            <span className="stf-nav-label">Giám sát Đơn hàng</span>
+          </NavLink>
+
+          <NavLink
+            to="/staff/support"
+            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <span className="stf-nav-icon">💬</span>
+            <span className="stf-nav-label">Giám sát Helpdesk</span>
+          </NavLink>
+        </nav>
+
+        <div className="stf-sidebar-foot">
+          <Link to="/" className="stf-foot-link" onClick={() => setMobileMenuOpen(false)}>
+            <span>↗ Về trang cửa hàng</span>
+          </Link>
+          <button type="button" className="stf-logout-btn" onClick={handleLogout}>
+            <span>↪ Đăng xuất</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="stf-main-wrap">
+        <header className="stf-topbar">
+          <div className="stf-topbar-left">
+            <button
+              type="button"
+              className="stf-hamburger"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Mở menu"
+            >
+              ☰
+            </button>
+            <h1 className="stf-page-title">{pageTitle}</h1>
+          </div>
+          <div className="stf-topbar-right">
+            <div className="stf-user-pill">
+              <span className="stf-user-avatar">{user.fullName.charAt(0).toUpperCase()}</span>
+              <div className="stf-user-meta">
+                <span className="stf-user-name">{user.fullName}</span>
+                <span className="stf-role-badge">{user.roleLabel}</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main className="stf-content">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

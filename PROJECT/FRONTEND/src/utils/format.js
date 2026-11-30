@@ -1,5 +1,7 @@
+const priceFormatter = new Intl.NumberFormat("vi-VN");
+
 export function formatPrice(price) {
-  return new Intl.NumberFormat("vi-VN").format(price) + "₫";
+  return priceFormatter.format(price) + "₫";
 }
 
 export function readStorage(key, fallback) {

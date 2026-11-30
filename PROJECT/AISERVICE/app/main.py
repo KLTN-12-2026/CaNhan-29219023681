@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from itertools import product as combinations
 from typing import Literal
 
@@ -7,22 +9,7 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="NOVA PC AI Builder", version="1.0.0")
 
-CATALOG = {
-    "cpus": [
-        {"id": "cpu-i5-14400f", "name": "Intel Core i5-14400F — 10 nhân 16 luồng", "price": 4_890_000, "socket": "LGA1700", "image": "https://images.unsplash.com/photo-1555617981-dac3880eac6e?auto=format&fit=crop&w=800&q=85"},
-        {"id": "cpu-r5-7600", "name": "AMD Ryzen 5 7600 — 6 nhân 12 luồng", "price": 4_990_000, "socket": "AM5", "image": "https://images.unsplash.com/photo-1591799264318-7e6ef8ddb7ea?auto=format&fit=crop&w=800&q=85"},
-    ],
-    "mainboards": [
-        {"id": "mb-b760m", "name": "MSI PRO B760M-A WIFI DDR5", "price": 3_890_000, "socket": "LGA1700", "image": "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=85"},
-        {"id": "mb-b650m", "name": "Gigabyte B650M AORUS ELITE AX", "price": 4_690_000, "socket": "AM5", "image": "https://images.unsplash.com/photo-1591488320449-011701bb6704?auto=format&fit=crop&w=800&q=85"},
-    ],
-    "memory": {"id": "ram-kingston-32", "name": "Kingston Fury Beast 32GB DDR5 6000MHz", "price": 2_490_000, "image": "https://images.unsplash.com/photo-1562976540-1502c2145186?auto=format&fit=crop&w=800&q=85"},
-    "graphics": [
-        {"id": "gpu-rtx4060", "name": "ASUS Dual GeForce RTX 4060 OC Edition 8GB", "price": 8_290_000, "image": "https://images.unsplash.com/photo-1591488320449-011701bb6704?auto=format&fit=crop&w=800&q=85"},
-        {"id": "gpu-rx7600", "name": "Sapphire PULSE Radeon RX 7600 8GB", "price": 7_290_000, "image": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=85"},
-    ],
-    "storage": {"id": "ssd-nvme-1tb", "name": "Samsung 990 EVO Plus 1TB NVMe PCIe 4.0", "price": 2_190_000, "image": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?auto=format&fit=crop&w=800&q=85"},
-}
+CATALOG = json.loads((Path(__file__).resolve().parents[2] / "DATABASE/demo/recommendations.json").read_text(encoding="utf-8"))
 
 
 class BuildRequest(BaseModel):

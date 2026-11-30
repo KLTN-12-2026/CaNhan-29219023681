@@ -1,270 +1,561 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { categories, products } from "../data/products.js";
-import { useCart } from "../context/CartContext.jsx";
-import { formatPrice } from "../utils/format.js";
+import { categories, products as fallbackProducts } from "@catalog/products.js";
+import { fetchProducts, isApiConfigured } from "../services/api.js";
+import { ProductCard } from "../components/ProductCard.jsx";
 
-const features = [
-  ["◈", "Chính hãng 100%", "Bảo hành toàn quốc"],
-  ["🚚", "Giao nhanh 2 giờ", "Nội thành các thành phố lớn"],
-  ["☎", "Tư vấn tận tâm", "Hỗ trợ kỹ thuật 24/7"],
-  ["↻", "Đổi trả 15 ngày", "Lỗi do nhà sản xuất"],
-];
-
-const componentCats = [
-  ["CPU", "CPU", "◉"],
-  ["Mainboard", "Mainboard", "▦"],
-  ["RAM", "RAM", "▤"],
-  ["VGA", "Card màn hình", "▣"],
-  ["SSD", "SSD", "▭"],
-  ["Case", "Linh kiện PC", "▢"],
-  ["PSU", "Linh kiện PC", "⚡"],
-  ["Tản nhiệt", "Linh kiện PC", "❄"],
-];
-
-const articles = [
+const HERO_SLIDES = [
   {
-    title: "Cách chọn VGA cho máy gaming 2026",
-    lines: ["So sánh RTX và RX theo ngân sách", "Gợi ý nguồn và tản nhiệt phù hợp"],
-    date: "09/11/2026",
-    tone: "news-blue",
-    to: "/category/Card%20m%C3%A0n%20h%C3%ACnh",
-  },
-  {
-    title: "Dựng PC văn phòng bền, mát, tiết kiệm điện",
-    lines: ["Cấu hình i3/i5 cho làm việc hàng ngày", "SSD NVMe giúp máy khởi động nhanh"],
-    date: "02/11/2026",
-    tone: "news-mint",
-    to: "/category/PC%20v%C4%83n%20ph%C3%B2ng",
-  },
-  {
-    title: "Checklist lắp ráp PC tại nhà an toàn",
-    lines: ["Thứ tự lắp CPU, RAM, VGA", "Test nhiệt và ổn định trước khi bàn giao"],
-    date: "28/10/2026",
-    tone: "news-sand",
-    to: "/pc-assembly",
-  },
-];
-
-const slides = [
-  {
-    kicker: "PC GAMING MÙA NÀY",
-    title: "Chiến game mượt với RTX 40",
-    text: "Bộ máy lắp sẵn, test nhiệt và đi dây gọn trước khi giao.",
+    kicker: "PC GAMING RTX 40 SERIES",
+    title: "Chọn cấu hình cho góc chơi game",
+    text: "So sánh CPU, card đồ họa và ngân sách của các bộ PC đang bán.",
     cta: "Xem PC Gaming",
     to: "/category/PC%20Gaming",
     image: "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=1200&q=80",
   },
   {
-    kicker: "FLASH SALE LINH KIỆN",
-    title: "Giảm đến 15% trong hôm nay",
-    text: "CPU, RAM, SSD và VGA chính hãng, số lượng có hạn.",
-    cta: "Săn giá ngay",
-    to: "/promotions",
+    kicker: "WORKSTATION ĐỒ HỌA & AI",
+    title: "PC Render 3D, Lumion, Premiere – Hiệu Năng Đỉnh Cao",
+    text: "Trang bị Intel Core Gen 14, AMD Ryzen 7000, RAM DDR5 và VGA RTX dung lượng VRAM lớn.",
+    cta: "Build PC ngay",
+    to: "/pc-builder",
     image: "https://images.unsplash.com/photo-1591488320449-011701bb6704?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    kicker: "SIÊU SALE LINH KIỆN",
+    title: "Khám phá ưu đãi linh kiện",
+    text: "Xem mã giảm giá và điều kiện áp dụng trước khi đặt hàng.",
+    cta: "Săn ưu đãi ngay",
+    to: "/promotions",
+    image: "https://images.unsplash.com/photo-1547082299-de196ea013d6?auto=format&fit=crop&w=1200&q=80",
   },
 ];
 
+const HERO_SIDE_BANNERS = [
+  {
+    tag: "DEAL HOT",
+    title: "PC Gaming RTX 4060",
+    sub: "Xem giá và thông số trong danh mục",
+    to: "/category/PC%20Gaming",
+    tone: "is-red",
+  },
+  {
+    tag: "AI BUILDER",
+    title: "Tự Dựng PC Thông Minh",
+    sub: "Kiểm tra socket, RAM và công suất nguồn",
+    to: "/ai-builder",
+    tone: "is-dark",
+  },
+  {
+    tag: "KHUYẾN MÃI",
+    title: "Mã ưu đãi NOVA PC",
+    sub: "Xem điều kiện áp dụng",
+    to: "/promotions",
+    tone: "is-crimson",
+  },
+];
+
+const SUB_BANNERS = [
+  { icon: "💵", title: "Thanh toán khi nhận hàng", desc: "Chọn giao tận nơi hoặc nhận tại showroom", to: "/showroom" },
+  { icon: "🖥", title: "Build PC theo nhu cầu", desc: "Tối ưu Gaming, Đồ họa, AI", to: "/pc-builder" },
+  { icon: "🛡", title: "Bảo hành chính hãng", desc: "1 đổi 1 nhanh chóng, uy tín", to: "/terms" },
+  { icon: "🚀", title: "Giao hàng siêu tốc", desc: "Theo dõi trạng thái đơn hàng", to: "/orders" },
+];
+
+const HERO_SUB_MENUS = {
+  "PC Gaming": [
+    { label: "PC Gaming dưới 15 triệu", to: "/category/PC%20Gaming" },
+    { label: "PC Gaming 15 – 25 triệu (RTX 4060)", to: "/category/PC%20Gaming" },
+    { label: "PC Gaming Hi-End 2K / 4K", to: "/category/PC%20Gaming" },
+    { label: "Tự cấu hình PC Gaming", to: "/pc-builder" },
+  ],
+  "PC văn phòng": [
+    { label: "PC Đồ họa 3D / Kiến trúc", to: "/category/PC%20v%C4%83n%20ph%C3%B2ng" },
+    { label: "PC Văn phòng bền bỉ giá tốt", to: "/category/PC%20v%C4%83n%20ph%C3%B2ng" },
+    { label: "PC AI / Deep Learning", to: "/ai-builder" },
+  ],
+  "Linh kiện PC": [
+    { label: "CPU Intel Gen 14 / AMD Ryzen", to: "/category/CPU" },
+    { label: "Mainboard B760 / Z790 / B650", to: "/category/Mainboard" },
+    { label: "RAM DDR4 / DDR5 RGB", to: "/category/RAM" },
+    { label: "Ổ cứng SSD NVMe Gen4", to: "/category/SSD" },
+  ],
+  "Card màn hình": [
+    { label: "VGA NVIDIA RTX 4060 / 4070 / 4080", to: "/category/Card%20m%C3%A0n%20h%C3%ACnh" },
+    { label: "VGA AMD Radeon RX Series", to: "/category/Card%20m%C3%A0n%20h%C3%ACnh" },
+  ],
+  "Màn hình": [
+    { label: "Màn hình Gaming 144Hz – 240Hz", to: "/category/M%C3%A0n%20h%C3%ACnh" },
+    { label: "Màn hình Đồ họa IPS 2K / 4K", to: "/category/M%C3%A0n%20h%C3%ACnh" },
+  ],
+  Laptop: [
+    { label: "Laptop Gaming hiệu năng cao", to: "/category/Laptop" },
+    { label: "Laptop Creator / Văn phòng", to: "/category/Laptop" },
+  ],
+  "Gaming Gear": [
+    { label: "Bàn phím cơ Custom / Gaming", to: "/category/Gaming%20Gear" },
+    { label: "Chuột Gaming & Tai nghe", to: "/category/Gaming%20Gear" },
+  ],
+};
+
+const COMMITMENTS = [
+  { icon: "🚚", title: "Giao hàng toàn quốc", desc: "Miễn phí nội thành, kiểm tra hàng trước khi thanh toán" },
+  { icon: "💵", title: "Thanh toán khi nhận hàng", desc: "Thanh toán khi nhận hàng hoặc tại showroom" },
+  { icon: "🛡", title: "Bảo hành chính hãng", desc: "100% sản phẩm mới nguyên seal, bảo hành tận tâm" },
+  { icon: "🎧", title: "Hỗ trợ kỹ thuật tận tâm", desc: "Đội ngũ kỹ thuật viên tư vấn & lắp đặt chuyên sâu 24/7" },
+];
+
 function discountOf(product) {
-  if (!product.oldPrice || product.oldPrice <= product.price) return 0;
+  if (!product?.oldPrice || product.oldPrice <= product.price) return 0;
   return Math.round((1 - product.price / product.oldPrice) * 100);
 }
 
-function fillProducts(list, size) {
-  const seen = new Set(list.map((item) => item.id));
-  const extras = products.filter((item) => !seen.has(item.id));
-  return [...list, ...extras].slice(0, size);
-}
-
 export function HomePage() {
-  const { addItem } = useCart();
   const [slide, setSlide] = useState(0);
-  const [tab, setTab] = useState("gaming");
+  const [hoveredCat, setHoveredCat] = useState(null);
+  const [catalogError, setCatalogError] = useState("");
   const [notice, setNotice] = useState("");
-  const [remaining, setRemaining] = useState(timeLeft());
+  const [products, setProducts] = useState(isApiConfigured() ? [] : fallbackProducts);
 
   useEffect(() => {
-    const timer = setInterval(() => setSlide((current) => (current + 1) % slides.length), 5000);
-    return () => clearInterval(timer);
+    if (!isApiConfigured()) return undefined;
+    let active = true;
+    fetchProducts({ pageSize: 100 })
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) {
+          setProducts(res.items);
+        }
+      })
+      .catch(error => {
+        if (active) setCatalogError(error.message);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
+  // Quick Filter States for Featured Sections
+  const [gamingFilter, setGamingFilter] = useState("all");
+  const [workstationFilter, setWorkstationFilter] = useState("all");
+  const [partsFilter, setPartsFilter] = useState("all");
+  const [monitorFilter, setMonitorFilter] = useState("all");
+
   useEffect(() => {
-    const timer = setInterval(() => setRemaining(timeLeft()), 1000);
+    const timer = setInterval(() => {
+      setSlide((current) => (current + 1) % HERO_SLIDES.length);
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
     if (!notice) return undefined;
-    const timer = setTimeout(() => setNotice(""), 2200);
+    const timer = setTimeout(() => setNotice(""), 2400);
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const flashItems = useMemo(
-    () => [...products].sort((a, b) => discountOf(b) - discountOf(a)).slice(0, 5),
-    [],
+  const currentSlide = HERO_SLIDES[slide];
+
+  // Flash Sale: top 5 discounted products
+  const flashSaleProducts = useMemo(
+    () => products.filter(p => p.inStock > 0 && p.price < p.oldPrice).sort((a, b) => discountOf(b) - discountOf(a)).slice(0, 5),
+    [products]
   );
 
-  const pcTabs = {
-    gaming: { label: "PC Gaming", items: fillProducts(products.filter((item) => item.category === "PC Gaming" || item.category === "Card màn hình" || item.category === "Màn hình"), 8) },
-    office: { label: "PC văn phòng", items: fillProducts(products.filter((item) => item.category === "PC văn phòng" || item.category === "Laptop"), 8) },
-    parts: { label: "Linh kiện hot", items: fillProducts(products.filter((item) => ["CPU", "VGA", "RAM", "SSD", "Mainboard"].includes(item.type)), 8) },
-  };
+  // Section 1: PC Gaming bán chạy
+  const gamingProducts = useMemo(() => {
+    const base = products.filter(
+      (p) => p.category === "PC Gaming" || p.category === "Card màn hình" || p.type === "VGA"
+    );
+    let filtered = base;
+    if (gamingFilter === "under15") filtered = base.filter((p) => p.price < 15000000);
+    if (gamingFilter === "rtx") filtered = base.filter((p) => /rtx/i.test(p.name) || (p.specs || []).some((s) => /rtx/i.test(s)));
+    if (gamingFilter === "intel") filtered = base.filter((p) => /intel|core/i.test(p.name) || p.brand === "Intel");
+    return filtered.sort((a, b) => (b.soldQuantity || 0) - (a.soldQuantity || 0)).slice(0, 5);
+  }, [products, gamingFilter]);
 
-  const currentSlide = slides[slide];
+  // Section 2: PC Đồ họa - Workstation & Laptop
+  const workstationProducts = useMemo(() => {
+    const base = products.filter(
+      (p) => p.category === "PC văn phòng" || p.category === "Laptop" || p.type === "CPU"
+    );
+    let filtered = base;
+    if (workstationFilter === "laptop") filtered = base.filter((p) => p.category === "Laptop");
+    if (workstationFilter === "office") filtered = base.filter((p) => p.category === "PC văn phòng");
+    if (workstationFilter === "cpu") filtered = base.filter((p) => p.type === "CPU");
+    return filtered.slice(0, 5);
+  }, [products, workstationFilter]);
 
-  function addFlash(product) {
-    addItem(product);
-    setNotice(`Đã thêm “${product.name}” vào giỏ`);
+  // Section 3: Linh kiện máy tính
+  const componentProducts = useMemo(() => {
+    const base = products.filter((p) => ["CPU", "Mainboard", "RAM", "VGA", "SSD"].includes(p.type));
+    let filtered = base;
+    if (partsFilter !== "all") filtered = base.filter((p) => p.type === partsFilter);
+    return filtered.slice(0, 5);
+  }, [products, partsFilter]);
+
+  // Section 4: Màn hình & Gaming Gear
+  const monitorGearProducts = useMemo(() => {
+    const base = products.filter(
+      (p) => p.category === "Màn hình" || p.category === "Gaming Gear"
+    );
+    let filtered = base;
+    if (monitorFilter === "monitor") filtered = base.filter((p) => p.category === "Màn hình");
+    if (monitorFilter === "gear") filtered = base.filter((p) => p.category === "Gaming Gear");
+    return filtered.slice(0, 5);
+  }, [products, monitorFilter]);
+
+  function prevSlide() {
+    setSlide((current) => (current - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+  }
+
+  function nextSlide() {
+    setSlide((current) => (current + 1) % HERO_SLIDES.length);
   }
 
   return (
-    <div className="home-page">
-      <section className="container home-hero">
-        <aside className="home-cats">
-          <div className="home-cats-title">Danh mục</div>
-          {categories.map((category) => (
-            <Link className="home-cat" to={`/category/${encodeURIComponent(category.slug)}`} key={category.slug}>
-              <span>{category.icon}</span>
-              <strong>{category.name}</strong>
-              <i>›</i>
+    <div className="p1-home">
+      {/* Mobile Quick Category Strip (replaces desktop vertical sidebar on mobile) */}
+      <div className="p1-mobile-cat-strip">
+        <div className="p1-container p1-mobile-cat-scroll">
+          {categories.map((cat) => (
+            <Link
+              key={cat.slug}
+              to={`/category/${encodeURIComponent(cat.slug)}`}
+              className="p1-mobile-cat-pill"
+            >
+              <span>{cat.icon}</span> {cat.name}
             </Link>
           ))}
-        </aside>
-
-        <article className="home-banner" style={{ backgroundImage: `linear-gradient(100deg, #10224f 8%, #10224fcc 48%, #10224f55), url(${currentSlide.image})` }}>
-          <p>{currentSlide.kicker}</p>
-          <h1>{currentSlide.title}</h1>
-          <span>{currentSlide.text}</span>
-          <Link to={currentSlide.to}>{currentSlide.cta}</Link>
-          <div className="home-dots">
-            {slides.map((item, index) => (
-              <button key={item.title} type="button" className={index === slide ? "active" : ""} aria-label={item.title} onClick={() => setSlide(index)} />
-            ))}
-          </div>
-        </article>
-
-        <div className="home-side">
-          <Link className="home-side-card side-deal" to="/promotions">
-            <small>Ưu đãi tuần này</small>
-            <strong>Giảm đến 5 triệu</strong>
-            <span>Mã NOVA5 cho đơn linh kiện</span>
-          </Link>
-          <Link className="home-side-card side-ai" to="/ai-builder">
-            <small>Dựng máy bằng AI</small>
-            <strong>Chọn cấu hình trong 1 phút</strong>
-            <span>Theo ngân sách và nhu cầu</span>
+          <Link to="/pc-builder" className="p1-mobile-cat-pill is-highlight">
+            ⚙ Build PC
           </Link>
         </div>
-      </section>
+      </div>
 
-      <section className="container home-features">
-        {features.map(([icon, title, detail]) => (
-          <article key={title}>
-            <span>{icon}</span>
-            <div>
-              <strong>{title}</strong>
-              <small>{detail}</small>
+      {/* A. HERO SECTION (12-column Desktop Grid) */}
+      <section className="p1-container p1-hero-section">
+        <div className="p1-hero-grid" onMouseLeave={() => setHoveredCat(null)}>
+          {/* Left Column: Vertical Category Menu with Hover Flyout */}
+          <aside className="p1-hero-sidebar" aria-label="Danh mục sản phẩm">
+            <ul className="p1-cat-list">
+              {categories.map((cat) => (
+                <li
+                  key={cat.slug}
+                  className={hoveredCat === cat.slug ? "is-hovered" : ""}
+                  onMouseEnter={() => setHoveredCat(cat.slug)}
+                >
+                  <Link to={`/category/${encodeURIComponent(cat.slug)}`} className="p1-cat-link">
+                    <span className="p1-cat-link-icon">{cat.icon}</span>
+                    <span className="p1-cat-link-name">{cat.name}</span>
+                    <span className="p1-cat-link-arrow">›</span>
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <Link to="/pc-builder" className="p1-cat-link is-builder-link">
+                  <span className="p1-cat-link-icon">⚙</span>
+                  <span className="p1-cat-link-name">Xây dựng cấu hình PC</span>
+                  <span className="p1-cat-link-arrow">›</span>
+                </Link>
+              </li>
+            </ul>
+
+            {hoveredCat && HERO_SUB_MENUS[hoveredCat] && (
+              <div className="p1-hero-flyout">
+                <div className="p1-flyout-head">
+                  <strong>{hoveredCat}</strong>
+                  <Link to={`/category/${encodeURIComponent(hoveredCat)}`}>Xem tất cả →</Link>
+                </div>
+                <div className="p1-flyout-links">
+                  {HERO_SUB_MENUS[hoveredCat].map((item) => (
+                    <Link key={item.label} to={item.to}>
+                      • {item.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </aside>
+
+          {/* Center Column: Main Banner Slider */}
+          <div className="p1-hero-slider">
+            <article
+              className="p1-slide-frame"
+              style={{
+                backgroundImage: `linear-gradient(100deg, rgba(18, 18, 18, 0.92) 8%, rgba(185, 0, 20, 0.68) 60%, rgba(18, 18, 18, 0.84)), url(${currentSlide.image})`,
+              }}
+            >
+              <span className="p1-slide-kicker">{currentSlide.kicker}</span>
+              <h1>{currentSlide.title}</h1>
+              <p>{currentSlide.text}</p>
+              <div className="p1-slide-actions">
+                <Link to={currentSlide.to} className="p1-slide-cta">
+                  {currentSlide.cta} →
+                </Link>
+                <Link to="/pc-builder" className="p1-slide-cta-outline">
+                  ⚙ Build PC ngay
+                </Link>
+              </div>
+            </article>
+
+            <button
+              type="button"
+              className="p1-slider-arrow is-prev"
+              onClick={prevSlide}
+              aria-label="Banner trước"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="p1-slider-arrow is-next"
+              onClick={nextSlide}
+              aria-label="Banner tiếp theo"
+            >
+              ›
+            </button>
+
+            <div className="p1-slider-dots" role="tablist" aria-label="Chọn banner">
+              {HERO_SLIDES.map((item, idx) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  className={idx === slide ? "is-active" : ""}
+                  onClick={() => setSlide(idx)}
+                  aria-label={item.title}
+                />
+              ))}
             </div>
-          </article>
-        ))}
-      </section>
-
-      <section className="container home-flash">
-        <header className="home-section-head">
-          <h2>Flash Sale hôm nay</h2>
-          <div className="home-timer" aria-label="Thời gian còn lại">
-            <b>{remaining.hours}</b><i>:</i><b>{remaining.minutes}</b><i>:</i><b>{remaining.seconds}</b>
           </div>
-          <Link to="/promotions">Xem tất cả</Link>
-        </header>
-        <div className="home-flash-grid">
-          {flashItems.map((product) => (
-            <article className="flash-card" key={product.id}>
-              <span className="flash-badge">-{discountOf(product) || 5}%</span>
-              <Link to={`/products/${product.id}`} className="flash-image">
-                <img src={product.image} alt={product.name} />
-              </Link>
-              <h3><Link to={`/products/${product.id}`}>{product.name}</Link></h3>
-              <strong>{formatPrice(product.price)}</strong>
-              <del>{formatPrice(product.oldPrice)}</del>
-              <button type="button" onClick={() => addFlash(product)}>Thêm vào giỏ</button>
-            </article>
-          ))}
-        </div>
-      </section>
 
-      <section className="container home-sets">
-        <header className="home-section-head">
-          <h2>Bộ PC nổi bật</h2>
-          <div className="home-tabs">
-            {Object.entries(pcTabs).map(([id, item]) => (
-              <button key={id} type="button" className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{item.label}</button>
+          {/* Right Column: 3 Stacked Promo Banners */}
+          <div className="p1-hero-right-banners">
+            {HERO_SIDE_BANNERS.map((banner) => (
+              <Link key={banner.title} to={banner.to} className={`p1-side-promo ${banner.tone}`}>
+                <span className="p1-side-promo-tag">{banner.tag}</span>
+                <strong>{banner.title}</strong>
+                <small>{banner.sub}</small>
+              </Link>
             ))}
           </div>
-          <Link to="/products">Xem tất cả</Link>
-        </header>
-        <div className="home-pc-grid">
-          {pcTabs[tab].items.map((product, index) => (
-            <article className="pc-set-card" key={`${product.id}-${index}`}>
-              <Link to={`/products/${product.id}`} className="pc-set-image">
-                <img src={product.image} alt={product.name} />
+        </div>
+
+        {/* Sub-banner Row (4 equal columns) */}
+        <div className="p1-sub-banners">
+          {SUB_BANNERS.map((item) => (
+            <Link key={item.title} to={item.to} className="p1-sub-banner-card">
+              <span className="p1-sub-banner-icon">{item.icon}</span>
+              <div>
+                <strong>{item.title}</strong>
+                <small>{item.desc}</small>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {catalogError && <p className="p1-container api-notice" role="alert">{catalogError} <button type="button" onClick={() => window.location.reload()}>Thử lại</button></p>}
+      <section className="p1-container p1-section-gap">
+        <div className="p1-flash-box">
+          <div className="p1-flash-head">
+            <div className="p1-flash-title-wrap">
+              <span className="p1-flash-bolt">⚡</span>
+              <h2>SẢN PHẨM ĐANG GIẢM GIÁ</h2>
+
+            </div>
+            <Link to="/promotions" className="p1-flash-all">
+              Xem tất cả →
+            </Link>
+          </div>
+
+          <div className="p1-product-grid p1-flash-grid">
+            {flashSaleProducts.map((product) => (
+              <ProductCard key={product.id} product={product} onAdded={setNotice} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* D1. FEATURED SECTION: PC GAMING BÁN CHẠY */}
+      <section className="p1-container p1-section-gap">
+        <div className="p1-category-block">
+          <div className="p1-block-head">
+            <div className="p1-block-title">
+              <span className="p1-title-bar" />
+              <h2>PC GAMING BÁN CHẠY</h2>
+            </div>
+            <div className="p1-block-controls">
+              <div className="p1-quick-filters">
+                {[
+                  ["all", "Tất cả"],
+                  ["under15", "Dưới 15 triệu"],
+                  ["rtx", "RTX 40 Series"],
+                  ["intel", "Core i5 / i7"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`p1-filter-pill ${gamingFilter === key ? "is-active" : ""}`}
+                    onClick={() => setGamingFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Link to="/category/PC%20Gaming" className="p1-view-all">
+                Xem tất cả &gt;
               </Link>
-              <h3><Link to={`/products/${product.id}`}>{product.name}</Link></h3>
-              <ul>
-                {(product.specs || []).slice(0, 3).map((spec) => <li key={spec}>{spec}</li>)}
-              </ul>
-              <div className="pc-set-price">{formatPrice(product.price)}</div>
-              <Link className="pc-set-more" to={`/products/${product.id}`}>Xem chi tiết</Link>
-            </article>
+            </div>
+          </div>
+
+          <div className="p1-product-grid">
+            {gamingProducts.map((product) => (
+              <ProductCard key={`gaming-${product.id}`} product={product} onAdded={setNotice} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* D2. FEATURED SECTION: PC ĐỒ HỌA - WORKSTATION */}
+      <section className="p1-container p1-section-gap">
+        <div className="p1-category-block">
+          <div className="p1-block-head">
+            <div className="p1-block-title">
+              <span className="p1-title-bar" />
+              <h2>PC ĐỒ HỌA - WORKSTATION &amp; LAPTOP</h2>
+            </div>
+            <div className="p1-block-controls">
+              <div className="p1-quick-filters">
+                {[
+                  ["all", "Tất cả"],
+                  ["cpu", "CPU Render"],
+                  ["laptop", "Laptop Creator"],
+                  ["office", "PC Văn phòng"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`p1-filter-pill ${workstationFilter === key ? "is-active" : ""}`}
+                    onClick={() => setWorkstationFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Link to="/category/PC%20v%C4%83n%20ph%C3%B2ng" className="p1-view-all">
+                Xem tất cả &gt;
+              </Link>
+            </div>
+          </div>
+
+          <div className="p1-product-grid">
+            {workstationProducts.map((product) => (
+              <ProductCard key={`ws-${product.id}`} product={product} onAdded={setNotice} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* D3. FEATURED SECTION: LINH KIỆN MÁY TÍNH */}
+      <section className="p1-container p1-section-gap">
+        <div className="p1-category-block">
+          <div className="p1-block-head">
+            <div className="p1-block-title">
+              <span className="p1-title-bar" />
+              <h2>LINH KIỆN MÁY TÍNH CHÍNH HÃNG</h2>
+            </div>
+            <div className="p1-block-controls">
+              <div className="p1-quick-filters">
+                {[
+                  ["all", "Tất cả"],
+                  ["CPU", "CPU"],
+                  ["VGA", "VGA"],
+                  ["Mainboard", "Mainboard"],
+                  ["RAM", "RAM"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`p1-filter-pill ${partsFilter === key ? "is-active" : ""}`}
+                    onClick={() => setPartsFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Link to="/category/Linh%20ki%E1%BB%87n%20PC" className="p1-view-all">
+                Xem tất cả &gt;
+              </Link>
+            </div>
+          </div>
+
+          <div className="p1-product-grid">
+            {componentProducts.map((product) => (
+              <ProductCard key={`parts-${product.id}`} product={product} onAdded={setNotice} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* D4. FEATURED SECTION: MÀN HÌNH & GAMING GEAR */}
+      <section className="p1-container p1-section-gap">
+        <div className="p1-category-block">
+          <div className="p1-block-head">
+            <div className="p1-block-title">
+              <span className="p1-title-bar" />
+              <h2>MÀN HÌNH GAMING &amp; GEAR</h2>
+            </div>
+            <div className="p1-block-controls">
+              <div className="p1-quick-filters">
+                {[
+                  ["all", "Tất cả"],
+                  ["monitor", "Màn hình Gaming"],
+                  ["gear", "Gaming Gear"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`p1-filter-pill ${monitorFilter === key ? "is-active" : ""}`}
+                    onClick={() => setMonitorFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Link to="/category/M%C3%A0n%20h%C3%ACnh" className="p1-view-all">
+                Xem tất cả &gt;
+              </Link>
+            </div>
+          </div>
+
+          <div className="p1-product-grid">
+            {monitorGearProducts.map((product) => (
+              <ProductCard key={`mon-${product.id}`} product={product} onAdded={setNotice} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* E. THANH CAM KẾT (4 Cột ngang) */}
+      <section className="p1-container p1-section-gap">
+        <div className="p1-commitments-grid">
+          {COMMITMENTS.map((item) => (
+            <div key={item.title} className="p1-commitment-card">
+              <span className="p1-commitment-icon">{item.icon}</span>
+              <div>
+                <strong>{item.title}</strong>
+                <small>{item.desc}</small>
+              </div>
+            </div>
           ))}
         </div>
       </section>
 
-      <section className="container home-components">
-        <header className="home-section-head head-simple">
-          <h2>Danh mục linh kiện</h2>
-        </header>
-        <div className="component-grid">
-          {componentCats.map(([label, category, icon]) => (
-            <Link key={label} to={`/category/${encodeURIComponent(category)}`}>
-              <span>{icon}</span>
-              <strong>{label}</strong>
-              <small>{category}</small>
-            </Link>
-          ))}
+      {notice && (
+        <div className="toast" role="status">
+          <span>✓</span> {notice}
         </div>
-      </section>
-
-      <section className="container home-news">
-        <header className="home-section-head head-simple">
-          <h2>Tin công nghệ & hướng dẫn</h2>
-          <Link to="/pc-assembly">Xem tất cả</Link>
-        </header>
-        <div className="news-grid">
-          {articles.map((article) => (
-            <Link className={`news-card ${article.tone}`} to={article.to} key={article.title}>
-              <div className="news-cover">{article.date}</div>
-              <h3>{article.title}</h3>
-              {article.lines.map((line) => <p key={line}>{line}</p>)}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {notice && <div className="toast" role="status"><span>✓</span>{notice}</div>}
+      )}
     </div>
   );
-}
-
-function timeLeft() {
-  const now = new Date();
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
-  const diff = Math.max(0, end.getTime() - now.getTime());
-  const total = Math.floor(diff / 1000);
-  return {
-    hours: String(Math.floor(total / 3600)).padStart(2, "0"),
-    minutes: String(Math.floor((total % 3600) / 60)).padStart(2, "0"),
-    seconds: String(total % 60).padStart(2, "0"),
-  };
 }

@@ -10,3 +10,8 @@
 AISERVICE/.venv/
 **/__pycache__/
 *.py[cod]
+/.local/
+/Library/
+BACKEND/.local/
+BACKEND/appsettings.Development.json
+BACKEND/backups/

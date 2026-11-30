@@ -1,18 +1,27 @@
 # NOVA PC API
 
-ASP.NET Core 8 minimal API with PostgreSQL/EF Core. All successful API responses use `{ "success": true, "message": "...", "data": ... }`; validation and not-found responses use the same envelope.
+API ASP.NET Core 10 sử dụng EF Core và PostgreSQL. Phản hồi JSON dùng cấu trúc `{ "success": true, "message": "...", "data": ... }`. Xem [hướng dẫn chạy dự án](../README.md) để thiết lập kết nối PostgreSQL và JWT. Cổng mặc định khi dùng hồ sơ phát triển là `5050`.
 
-## Run
+## Tài khoản và xác thực
 
-1. Apply `DATABASE/schema.sql` to a PostgreSQL database.
-2. Set `ConnectionStrings__DefaultConnection` to the PostgreSQL connection string.
-3. Set `Jwt__Secret` to a randomly generated secret with at least 32 bytes. Keep it in a secret manager or environment variable; do not commit it.
-4. Start the AI module at `http://localhost:8001` for the AI recommendation endpoint.
-5. Run `dotnet run --project BACKEND/NovaPc.Api.csproj`.
-6. Set `VITE_API_BASE_URL=http://localhost:5000/api` in the frontend environment when connecting the UI to this API.
+- `POST /api/v1/auth/register`, `verify-otp`, `resend-otp`, `login`, `forgot-password` và `reset-password` dùng địa chỉ email của người dùng. Khóa tạm 15 phút sau 5 lần nhập sai mật khẩu.
+- Cấu hình `Smtp__Host`, `Smtp__From` và, nếu cần, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__EnableSsl`. Sử dụng máy chủ SMTP hỗ trợ STARTTLS. Khi chạy cục bộ ở Development mà thiếu SMTP, API trả OTP thử nghiệm cho giao diện. OTP có thời hạn 10 phút và lưu trong bộ nhớ của một máy chủ. Khi triển khai nhiều máy chủ, cần dùng kho OTP dùng chung hoặc định tuyến các yêu cầu xác thực tới cùng một máy chủ.
+- JWT gắn với phiên đăng nhập, tài khoản đang hoạt động và vai trò hiện tại. Mật khẩu đặt lại sẽ thu hồi các phiên cũ. Sau lần nâng cấp đầu tiên, đăng nhập lại nếu trình duyệt còn giữ token trước khi bổ sung mã phiên.
+- Tài khoản demo chỉ tự tạo ở Development. Khi triển khai bản nâng cấp lên cơ sở dữ liệu từng chạy Development, cần kiểm tra và xử lý các tài khoản demo đã tồn tại.
 
-Endpoints: catalog (`GET /api/health`, `GET /api/categories`, `GET /api/products`, `GET /api/products/{id}`); accounts (`POST /api/auth/register`, `POST /api/auth/login`, authenticated `GET/PUT /api/auth/profile`, authenticated `POST /api/auth/change-password`); orders (`POST /api/orders`, authenticated `GET /api/me/orders`, authenticated `POST /api/me/orders/{id}/cancel`); admin orders (Admin-role `GET /api/admin/orders`, Admin-role `PUT /api/admin/orders/{id}/status`); admin catalog (Admin-role `GET/POST /api/admin/products`, `PUT /api/admin/products/{id}`, `PUT /api/admin/products/{id}/stock`, `DELETE /api/admin/products/{id}`); promotions (`GET /api/promotions`, `POST /api/promotions/validate`); assembly (`POST /api/assembly-requests`); AI (`POST /api/ai/build`, `POST /api/ai/chat`).
+## Đặt hàng, hỗ trợ và lắp ráp
 
-Registration and login are rate limited. Passwords are hashed with ASP.NET Core's password hasher. Authenticated requests use an 8-hour signed JWT; order history and customer cancellation are scoped to the token's user. Customers may cancel only orders in `Chờ xác nhận`; cancellation reason and inventory restoration are saved in the same serializable transaction. Run the updated `DATABASE/schema.sql` on existing databases before deploying to add the cancellation-reason column. The customer progress timeline reflects the store's order status; no shipping-carrier tracking integration is configured. Admin order and catalog operations require an Admin role. Product removal is a soft deactivation so existing order items remain intact; cancelling an eligible order restores its inventory in the same database transaction. To provision a trusted admin, register the account normally, then promote it with a restricted database operator account: `UPDATE "Users" SET "RoleId" = 2 WHERE "Email" = 'admin@example.com';`. The support assistant stores conversation messages in the existing `AiConversations` and `AiMessages` tables and currently uses catalog/FAQ intent matching, not an external generative model.
+- `POST /api/orders` yêu cầu vai trò Customer. API kiểm tra giá, tồn kho và voucher trong cùng giao dịch. Client có thể gửi `requestId` dạng UUID để gửi lại cùng yêu cầu mà không tạo đơn trùng. Phương thức nhận hàng `standard`, `express` hoặc `showroom` quyết định phí vận chuyển. Yêu cầu cũ thiếu trường này tiếp tục dùng cách tính phí mặc định của API.
+- Khách hàng xem đơn và yêu cầu hỗ trợ tại `/api/v1/orders` và `/api/v1/support/tickets`. Phiếu hỗ trợ nhận một tệp JPEG, PNG, WebP hoặc MP4 tối đa 20 MB. Chủ phiếu và bộ phận hỗ trợ có quyền tải tệp. Trạng thái vận chuyển phản ánh cập nhật của cửa hàng. Nhân viên có thể nhập mã vận đơn khi bàn giao.
+- `POST /api/assembly-requests` lưu yêu cầu lắp ráp cùng dữ liệu liên hệ. Yêu cầu gửi khi đăng nhập xuất hiện tại `/api/me/assembly-requests`. Nhân viên tra cứu và cập nhật trạng thái tại `/api/staff/assembly-requests`.
+- `POST /api/ai/build` đề xuất linh kiện từ kho PostgreSQL và trả báo cáo tương thích; `selectedSlots` giới hạn nhóm cần mua, `requirements` nhận yêu cầu phần cứng (tối đa 500 ký tự, ví dụ CPU Intel hoặc VGA tối thiểu 24GB VRAM), và `includeMonitor: true` thêm màn hình. Dịch vụ FastAPI độc lập dùng danh mục mẫu riêng.
 
-The admin catalog screen manages database-backed products and stock when the API is configured. Checkout supports cash on delivery and bank-transfer orders, but the project does not yet integrate a payment gateway, verify transfer webhooks, or capture card payments; do not describe bank-transfer orders as paid until a verified payment integration is added.
+## Quản trị
+
+Bản sao lưu cơ sở dữ liệu cần `pg_dump` tương thích trong PATH của máy chủ. Tệp tạo tại thư mục `backups` trong thư mục chạy Backend. Tải tệp qua giao diện quản trị và thực hiện khôi phục bằng công cụ PostgreSQL trên môi trường đích. Tập dữ liệu JSONL có thể xuất từ mục quản lý AI. Kiểm tra cấu hình SMTP, Google và Gemini theo `.env.example` trước khi bật các tích hợp tương ứng.
+
+## Trợ lý tư vấn
+
+Khung chat và AI Builder dùng chung bộ chọn linh kiện. Ví dụ, gửi “PC gaming 30 triệu, CPU Intel, RAM 32GB, SSD 1TB”, rồi gửi “đổi sang Ryzen” để đổi nền tảng và giữ các điều kiện còn lại. Chat nhận tối đa bốn tin nhắn người dùng gần nhất và mã các linh kiện của cấu hình trước để trả lời câu hỏi tiếp theo. Kết quả nêu các điều kiện đã áp dụng và tổng giá theo kho.
+
+Đặt biến môi trường `GEMINI_API_KEY` hoặc `Gemini__ApiKey` cho tiến trình Backend và khởi động lại để bật trả lời câu hỏi mở và diễn giải điều kiện ngoài bộ lọc cục bộ. Khi bật, backend gửi câu hỏi, ngữ cảnh gần đây và thông số danh mục tới Gemini. Khi thiếu khóa hoặc dịch vụ gián đoạn, bộ lọc cục bộ vẫn xử lý hãng, dòng CPU/GPU, dung lượng, chuẩn RAM, Wi-Fi và một số yêu cầu linh kiện thông dụng.
