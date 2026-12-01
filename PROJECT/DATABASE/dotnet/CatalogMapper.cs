@@ -26,6 +26,7 @@ public sealed class ShippingSnapshot
     public string? Email { get; set; }
     public string Address { get; set; } = "";
     public string? Note { get; set; }
+    public GhnShipment? Ghn {get;set;}
     public string? Method { get; set; }
 }
 

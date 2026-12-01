@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { readStorage, writeStorage } from "../utils/format.js";
 import { calculateDiscount } from "@catalog/promotions.js";
+
+import { request, isApiConfigured } from "../services/http.js";
 
 const CartContext = createContext(null);
 
@@ -37,6 +39,43 @@ function CustomerCart({ children, owner }) {
     const saved = owner ? readStorage(cartKey, inherit ? readStorage("nova-cart", []) : []) : [];
     return Array.isArray(saved) ? saved : [];
   });
+  const queue = useRef(Promise.resolve());
+  const generation = useRef(0);
+  const [syncError, setSyncError] = useState("");
+  const connected = Boolean(owner && isApiConfigured());
+  const enqueue = useCallback((mode, lines) => {
+    if (!connected) return Promise.resolve();
+    const version = ++generation.current;
+    const job = queue.current.catch(() => {}).then(async () => {
+      if (customerEmail() !== owner) return;
+      if (mode) await request("/me/cart/items", { method: "PATCH", body: JSON.stringify({ mode, items: lines }) });
+      if (customerEmail() !== owner || version !== generation.current) return;
+      const remote = await request("/me/cart");
+      if (customerEmail() === owner && version === generation.current) {
+        setItems(remote.items.map(({product, quantity}) => ({product, quantity})));
+      }
+    });
+    queue.current = job;
+    job.catch(error => { if (customerEmail() === owner) setSyncError(error.message); });
+    return job;
+  }, [connected, owner]);
+  const refreshCart = useCallback(() => enqueue(null), [enqueue]);
+  const flushCart = useCallback(() => queue.current, []);
+  useEffect(() => {
+    if (!connected) return;
+    const marker = cartKey + ":imported";
+    const legacy = readStorage(cartKey, inherit ? readStorage("nova-cart", []) : []);
+    if (!localStorage.getItem(marker) && Array.isArray(legacy) && legacy.length) {
+      enqueue("import", legacy.map(i => ({productId:i.product.id, quantity:i.quantity})))
+        .then(() => localStorage.setItem(marker,"1")).catch(() => {});
+    } else {
+      localStorage.setItem(marker, "1");
+      refreshCart();
+    }
+    window.addEventListener("focus", refreshCart);
+    window.addEventListener("online", refreshCart);
+    return () => { window.removeEventListener("focus", refreshCart); window.removeEventListener("online", refreshCart); };
+  }, [cartKey, connected, enqueue, inherit, refreshCart]);
   const [promotion, setPromotion] = useState(() => owner ? readStorage(promotionKey, inherit ? readStorage("nova-promotion", null) : null) : null);
 
   useEffect(() => {
@@ -69,6 +108,7 @@ function CustomerCart({ children, owner }) {
 
     const maxStock = Math.min(99, Number(product.inStock ?? 99));
     if (maxStock < 1 || !Number.isFinite(maxStock) || !Number.isInteger(quantity) || quantity < 1) return false;
+    enqueue("add", [{ productId: product.id, quantity }]);
     setItems((current) => {
       const existing = current.find((item) => item.product.id === product.id);
       if (existing) {
@@ -81,9 +121,10 @@ function CustomerCart({ children, owner }) {
       return [...current, { product, quantity: Math.min(quantity, maxStock) }];
     });
     return true;
-  }, []);
+  }, [enqueue]);
 
   const updateQuantity = useCallback((productId, quantity) => {
+    enqueue("set", [{productId, quantity: Math.max(0, quantity)}]);
     if (quantity < 1) {
       setItems((current) => current.filter((item) => item.product.id !== productId));
       return;
@@ -95,11 +136,12 @@ function CustomerCart({ children, owner }) {
         return { ...item, quantity: Math.min(quantity, maxStock) };
       }),
     );
-  }, []);
+  }, [enqueue]);
 
   const removeItem = useCallback((productId) => {
+    enqueue("set", [{productId, quantity:0}]);
     setItems((current) => current.filter((item) => item.product.id !== productId));
-  }, []);
+  }, [enqueue]);
 
   const subtractItems = useCallback((purchasedItems) => {
     const quantities = new Map(purchasedItems.map(({ productId, quantity }) => [productId, quantity]));
@@ -108,7 +150,7 @@ function CustomerCart({ children, owner }) {
       return quantity > 0 ? [{ ...item, quantity }] : [];
     }));
   }, []);
-  const clearCart = useCallback(() => setItems([]), []);
+  const clearCart = useCallback(() => { enqueue("set", items.map(i => ({productId:i.product.id, quantity:0}))); setItems([]); }, [items, enqueue]);
   const itemCount = items.reduce((total, item) => total + item.quantity, 0);
   const subtotal = items.reduce((total, item) => total + item.product.price * item.quantity, 0);
   const discount = calculateDiscount(promotion, subtotal);
@@ -130,7 +172,7 @@ function CustomerCart({ children, owner }) {
       updateQuantity,
       removeItem,
       clearCart,
-      subtractItems,
+      subtractItems, refreshCart, flushCart,
     }),
     [
       items,
@@ -145,11 +187,11 @@ function CustomerCart({ children, owner }) {
       updateQuantity,
       removeItem,
       clearCart,
-      subtractItems,
+      subtractItems, refreshCart, flushCart,
     ],
   );
 
-  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+  return <CartContext.Provider value={value}>{syncError && <div role="alert">Chưa đồng bộ được giỏ hàng. {syncError} <button onClick={() => {setSyncError(""); refreshCart();}}>Tải lại giỏ</button></div>}{children}</CartContext.Provider>;
 }
 
 export function useCart() {

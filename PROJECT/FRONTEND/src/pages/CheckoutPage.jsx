@@ -1,8 +1,10 @@
+import { GhnAddress } from "../components/GhnAddress.jsx";
+import { OrderPayment, onlinePayments } from "../components/OrderPayment.jsx";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
 import { formatPrice, readStorage, writeStorage } from "../utils/format.js";
-import { createOrder, fetchUserAddresses, isApiConfigured, validatePromotion } from "../services/api.js";
+import { quoteGhn, shippingQuote, createOrder, fetchUserAddresses, isApiConfigured, validatePromotion } from "../services/api.js";
 import { calculateDiscount, promotions } from "@catalog/promotions.js";
 
 function addressText(address) {
@@ -11,7 +13,7 @@ function addressText(address) {
 }
 
 export function CheckoutPage() {
-  const { items: cartItems, subtractItems, removePromotion } = useCart();
+  const { items: cartItems, subtractItems, removePromotion, flushCart, refreshCart } = useCart();
   const selectedIds = useLocation().state?.selectedIds;
   const items = Array.isArray(selectedIds)
     ? cartItems.filter(({ product }) => selectedIds.includes(product.id))
@@ -35,6 +37,7 @@ export function CheckoutPage() {
   const editedRecipient = useRef(false);
 
   function useAddress(address) {
+    setGhnDestination({provinceId:0,wardId:0});
     setSelectedAddressId(address.id);
     setFullName(address.recipientName);
     setPhone(address.phone);
@@ -68,10 +71,45 @@ export function CheckoutPage() {
   const submitting = useRef(false);
   const lastRequest = useRef(null);
 
-  const shippingFee = deliveryType === "showroom" ? 0 : shippingMethod === "express" ? 90000 : 45000;
+  const [paymentMethod, setPaymentMethod] = useState("cod");
+  const [rate, setRate] = useState(null);
+  const [quoteError, setQuoteError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const destination = deliveryType === "showroom" ? "" : addressDetail.trim();
+  useEffect(() => {
+    if (!apiEnabled) return;
+    const controller = new AbortController();
+    setQuoteError("");
+    const timer = setTimeout(() => shippingQuote(destination, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setRate({...data, destination}); })
+      .catch(error => { if (!controller.signal.aborted) setQuoteError(error.message); }), 200);
+    return () => {clearTimeout(timer); controller.abort();};
+  }, [destination, apiEnabled, retry]);
+  const quote = apiEnabled ? (rate?.destination === destination ? rate : null) : {standard:45000, express:90000};
+  const [ghnDestination,setGhnDestination] = useState({provinceId:0,wardId:0});
+  const [carrierQuote,setCarrierQuote] = useState(null);
+  const [carrierRetry,setCarrierRetry] = useState(0);
+  const useGhn = deliveryType === "home" && shippingMethod === "ghn";
   const activeVoucher = appliedVoucher?.subtotal === subtotal ? appliedVoucher : null;
   const voucherDiscount = activeVoucher?.discountAmount || 0;
+  const quoteBody = useGhn && destination && ghnDestination.wardId && items.length
+    ? JSON.stringify({address:destination,destination:ghnDestination,cod:paymentMethod === "cod",discount:voucherDiscount,items:items.map(({product,quantity}) => ({productId:product.id,quantity}))})
+    : "";
+  useEffect(() => {
+    if (!quoteBody) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => quoteGhn(JSON.parse(quoteBody),controller.signal)
+      .then(data => { if (!controller.signal.aborted) setCarrierQuote({key:quoteBody, fee:data.fee}); })
+      .catch(error => { if (!controller.signal.aborted) setCarrierQuote({key:quoteBody,error:error.message}); }),250);
+    return () => {clearTimeout(timer); controller.abort();};
+  }, [quoteBody,carrierRetry]);
+  const liveFee = carrierQuote?.key === quoteBody ? carrierQuote.fee : null;
+  const shippingFee = deliveryType === "showroom" ? 0 : useGhn ? liveFee ?? 0 : quote?.[shippingMethod] ?? 0;
+  const quoted = deliveryType === "showroom" || (quote && destination && (!useGhn || (rate?.ghn && Number.isFinite(liveFee))));
   const grandTotal = subtotal + shippingFee - voucherDiscount;
+  useEffect(() => {
+    if (paymentMethod !== "cod" && (!rate?.[paymentMethod] || grandTotal <= 0 || (paymentMethod === "momo" && (grandTotal < 1000 || grandTotal > 50000000)))) setPaymentMethod("cod");
+  }, [rate, grandTotal, paymentMethod]);
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
   async function applyVoucherSubmit() {
@@ -113,7 +151,7 @@ export function CheckoutPage() {
     }
     setFormErrors(errors);
     setOrderError("");
-    if (Object.keys(errors).length) return;
+    if (Object.keys(errors).length || !quoted) return;
 
     const request = {
       customerName: fullName.trim(),
@@ -121,7 +159,8 @@ export function CheckoutPage() {
       address: deliveryType === "showroom" ? "Nhận tại showroom PCSTORE" : addressDetail.trim(),
       note: orderNote.trim(),
       shippingMethod: deliveryType === "showroom" ? "showroom" : shippingMethod,
-      paymentMethod: "cod",
+      ghnDestination:useGhn ? ghnDestination : null,
+      paymentMethod, expectedShippingFee: shippingFee,
       promotionCode: activeVoucher?.code || null,
       items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
     };
@@ -133,8 +172,9 @@ export function CheckoutPage() {
         if (lastRequest.current?.signature !== signature) {
           lastRequest.current = { signature, id: crypto.randomUUID() };
         }
+        await flushCart();
         const result = await createOrder({ ...request, requestId: lastRequest.current.id });
-        setPlacedOrder({ ...result, customer: { fullName: request.customerName, phone: request.phone, address: request.address } });
+        setPlacedOrder({ ...result, paymentMethod, customer: { fullName: request.customerName, phone: request.phone, address: request.address } });
       } else {
         const id = `ORD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
         const demoOrder = {
@@ -153,10 +193,12 @@ export function CheckoutPage() {
         writeStorage("nova-orders", [demoOrder, ...readStorage("nova-orders", [])]);
         setPlacedOrder(demoOrder);
       }
-      subtractItems(request.items);
+      if (apiEnabled) refreshCart();
+      else subtractItems(request.items);
       removePromotion();
     } catch (error) {
       setOrderError(error.message || "Không thể đặt hàng. Vui lòng thử lại.");
+      if (useGhn) {setCarrierQuote(null); setCarrierRetry(n=>n+1);}
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
@@ -225,6 +267,8 @@ export function CheckoutPage() {
               </div>
             </div>
 
+            {displayOrder.total > 0 && <OrderPayment key={displayOrder.id} orderId={displayOrder.id} method={displayOrder.paymentMethod} />}
+            {orderError && <p role="alert">{orderError}</p>}
             <div className="p7-success-actions">
               <Link to={apiEnabled ? `/orders/${displayOrder.id}` : "/orders"} className="p7-btn-primary">
                 {apiEnabled ? "Xem chi tiết đơn hàng" : "Xem đơn hàng"}
@@ -342,14 +386,14 @@ export function CheckoutPage() {
                 </div>
 
                 {deliveryType === "home" && <div className={`p7-field is-full ${formErrors.addressDetail ? "is-invalid" : ""}`}>
-                  <label htmlFor="chk-address">Địa chỉ nhận hàng chi tiết *</label>
+                  <label htmlFor="chk-address">{useGhn ? "Số nhà và tên đường *" : "Địa chỉ nhận hàng (ghi tỉnh/thành phố ở cuối) *"}</label>
                   <input
                     id="chk-address"
                     name="address"
                     maxLength={500}
                     autoComplete="street-address"
                     type="text"
-                    placeholder="Số nhà, tên đường, Phường/Xã, Quận/Huyện, Tỉnh/Thành phố"
+                    placeholder={useGhn ? "Số nhà, tên đường" : "Số nhà, tên đường, phường/xã, tỉnh/thành phố"}
                     value={addressDetail}
                     onChange={(e) => {
                       editedRecipient.current = true;
@@ -416,6 +460,16 @@ export function CheckoutPage() {
 
               {deliveryType === "home" && (
                 <div className="p7-radio-stack" style={{ marginTop: "12px" }}>
+                  <label className={`p7-radio-card ${useGhn ? "is-selected" : ""}`}>
+                    <input type="radio" name="shippingMethod" value="ghn" disabled={!rate?.ghn} checked={useGhn} onChange={() => setShippingMethod("ghn")} />
+                    <div className="p7-radio-grow"><strong>Giao Hàng Nhanh (GHN)</strong>
+                      <small>{rate?.ghn ? "Tính phí theo địa chỉ và kiện hàng" : "Chưa mở tại cửa hàng"}</small>
+                    </div>
+                    {useGhn && Number.isFinite(liveFee) && <strong>{formatPrice(liveFee)}</strong>}
+                  </label>
+                  {useGhn && <><GhnAddress destination={ghnDestination} onChange={setGhnDestination}/>
+                    {carrierQuote?.key === quoteBody && carrierQuote.error && <p role="alert">{carrierQuote.error} <button type="button" onClick={() => {setCarrierQuote(null);setCarrierRetry(n=>n+1);}}>Báo phí lại</button></p>}
+                  </>}
                   <label className={`p7-radio-card ${shippingMethod === "standard" ? "is-selected" : ""}`}>
                     <input
                       type="radio"
@@ -428,7 +482,7 @@ export function CheckoutPage() {
                       <strong>Giao hàng tiêu chuẩn</strong>
                       <small>Dự kiến giao trong 2–3 ngày làm việc</small>
                     </div>
-                    <strong className="p7-radio-fee">45.000đ</strong>
+                    <strong className="p7-radio-fee">{quote && destination ? formatPrice(quote.standard) : "—"}</strong>
                   </label>
 
                   <label className={`p7-radio-card ${shippingMethod === "express" ? "is-selected" : ""}`}>
@@ -443,7 +497,7 @@ export function CheckoutPage() {
                       <strong>Giao hàng hỏa tốc</strong>
                       <small>Nhân viên sẽ xác nhận thời gian giao hàng</small>
                     </div>
-                    <strong className="p7-radio-fee">90.000đ</strong>
+                    <strong className="p7-radio-fee">{quote && destination ? formatPrice(quote.express) : "—"}</strong>
                   </label>
                 </div>
               )}
@@ -458,12 +512,19 @@ export function CheckoutPage() {
                 </div>
               </div>
 
-              <div className="p7-radio-card is-selected">
+              <label className="p7-radio-card"><input type="radio" name="payment" checked={paymentMethod === "cod"} onChange={() => setPaymentMethod("cod")} />
                 <span className="p7-pay-icon" aria-hidden="true">💵</span>
                 <div className="p7-radio-grow">
                   <strong>{deliveryType === "showroom" ? "Thanh toán tại showroom" : "Thanh toán khi nhận hàng (COD)"}</strong>
                 </div>
-              </div>
+              </label>
+              {Object.entries(onlinePayments).map(([method,label]) => {
+                const allowed = rate?.[method] && grandTotal > 0 && (method !== "momo" || (grandTotal >= 1000 && grandTotal <= 50000000));
+                return <label key={method} className={`p7-radio-card ${paymentMethod === method ? "is-selected" : ""}`}>
+                  <input type="radio" name="payment" checked={paymentMethod === method} disabled={!allowed} onChange={() => setPaymentMethod(method)}/>
+                  <div><strong>{label}</strong>{!allowed && <small>{!rate?.[method] ? "Chưa mở tại cửa hàng" : "Không áp dụng cho số tiền này"}</small>}</div>
+                </label>;
+              })}
             </section>
           </div>
 
@@ -528,7 +589,7 @@ export function CheckoutPage() {
                 </div>
                 <div className="p7-summary-line">
                   <span>Phí vận chuyển</span>
-                  <strong>{shippingFee === 0 ? "Miễn phí" : `+${formatPrice(shippingFee)}`}</strong>
+                  <strong>{!quoted ? "Chờ địa chỉ" : shippingFee === 0 ? "Miễn phí" : `+${formatPrice(shippingFee)}`}</strong>
                 </div>
                 {voucherDiscount > 0 && (
                   <div className="p7-summary-line">
@@ -545,14 +606,16 @@ export function CheckoutPage() {
                   <strong>Tổng thanh toán</strong>
                   <small>Đã bao gồm VAT</small>
                 </div>
-                <strong className="p7-total-price">{formatPrice(grandTotal)}</strong>
+                <strong className="p7-total-price">{quoted ? formatPrice(grandTotal) : "Chờ báo phí"}</strong>
               </div>
 
+              {quoteError && <p role="alert">{quoteError} <button type="button" onClick={() => setRetry(x => x+1)}>Thử lại báo phí</button></p>}
+              {!useGhn && quote?.zone && destination && <p>Phí cửa hàng áp dụng cho khu vực {quote.zone}.</p>}
               {orderError && <p className="p2-field-error" role="alert">{orderError}</p>}
               <button
                 type="submit"
                 className="p7-checkout-cta"
-                disabled={isSubmitting || checkingVoucher}
+                disabled={isSubmitting || checkingVoucher || !quoted}
               >
                 {isSubmitting ? "ĐANG XỬ LÝ ĐƠN HÀNG..." : "HOÀN TẤT ĐẶT HÀNG"}
               </button>

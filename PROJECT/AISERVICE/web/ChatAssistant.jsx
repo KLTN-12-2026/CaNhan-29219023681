@@ -40,7 +40,7 @@ function mapSlotKey(product) {
 export function ChatAssistant() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { addItem } = useCart();
+  const { refreshCart } = useCart();
 
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
@@ -174,7 +174,7 @@ export function ChatAssistant() {
       const result = await addCartItemsBulk(productIds);
       const added = result?.addedItems || [];
       const skipped = result?.skippedItems || [];
-      added.forEach(({ product, quantity }) => addItem(product, quantity));
+      await refreshCart();
 
       if (skipped.length > 0) {
         setToast({

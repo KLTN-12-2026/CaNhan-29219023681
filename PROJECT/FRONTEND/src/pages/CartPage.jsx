@@ -7,7 +7,7 @@ export function CartPage() {
   const { items, updateQuantity, removeItem } = useCart();
   const navigate = useNavigate();
 
-  const [selectedIds, setSelectedIds] = useState(() => items.map((i) => i.product.id));
+  const [excludedIds, setExcludedIds] = useState([]);
   const [expandedPartsId, setExpandedPartsId] = useState(null);
   const [cartToast, setCartToast] = useState(() => {
     try {
@@ -19,33 +19,19 @@ export function CartPage() {
     }
   });
 
-  // Synchronize selection if items change
-  const validSelectedIds = useMemo(() => {
-    const itemIds = new Set(items.map((i) => i.product.id));
-    return selectedIds.filter((id) => itemIds.has(id));
-  }, [items, selectedIds]);
-
+  const validSelectedIds = useMemo(() => items.map(i => i.product.id).filter(id => !excludedIds.includes(id)), [items, excludedIds]);
   const allSelected = items.length > 0 && validSelectedIds.length === items.length;
 
   function toggleSelectAll() {
-    if (allSelected) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(items.map((i) => i.product.id));
-    }
+    setExcludedIds(allSelected ? items.map(i => i.product.id) : []);
   }
 
   function toggleSelectItem(productId) {
-    setSelectedIds((current) =>
-      current.includes(productId)
-        ? current.filter((id) => id !== productId)
-        : [...current, productId],
-    );
+    setExcludedIds(current => current.includes(productId) ? current.filter(id => id !== productId) : [...current, productId]);
   }
 
   function removeSelectedItems() {
-    validSelectedIds.forEach((id) => removeItem(id));
-    setSelectedIds([]);
+    validSelectedIds.forEach(removeItem);
   }
 
   const selectedItems = useMemo(

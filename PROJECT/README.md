@@ -40,9 +40,9 @@ Backend tự nạp danh mục khởi đầu. Tài khoản và đơn hàng mẫu 
 
 - Thiết lập SMTP để gửi mã kích hoạt và đặt lại mật khẩu. Development có thể hiện mã thử nghiệm khi SMTP chưa cấu hình.
 - Khi phát hành frontend, định tuyến `/api` đến backend hoặc cấu hình `VITE_API_BASE_URL` với URL API. Sử dụng HTTPS, cấu hình CORS theo tên miền nếu chạy riêng và thiết lập thông tin Google OAuth hoặc Gemini nếu sử dụng.
-- Checkout hỗ trợ thanh toán khi nhận hàng hoặc tại showroom. Mã vận đơn do nhân viên nhập và tiến độ do cửa hàng cập nhật.
+- Checkout báo phí theo địa chỉ, hỗ trợ trả khi nhận, tại showroom hoặc qua VNPAY, VietQR và ví MoMo khi cửa hàng cấu hình. Khách có thể chọn GHN để lấy phí theo địa chỉ và kiện hàng. Nhân viên tạo vận đơn sau khi xác nhận, khách xem tiến độ trong đơn.
 - Quản trị viên có thể tạo và tải tệp sao lưu PostgreSQL khi máy chủ có `pg_dump` tương thích. Khôi phục qua công cụ PostgreSQL. Quản lý có thể xuất tập dữ liệu huấn luyện AI dạng JSONL.
-- Thanh toán điện tử, đồng bộ với hãng vận chuyển, gửi cảnh báo tự động và huấn luyện mô hình trực tiếp cần dịch vụ triển khai riêng.
+- Cấu hình tài khoản nhận VietQR, thông tin doanh nghiệp VNPAY/MoMo và tài khoản GHN để dùng các dịch vụ trên môi trường thật.
 
 Xem hướng dẫn bổ sung trong [BACKEND](BACKEND/README.md) và [DATABASE](DATABASE/README.md).
 
@@ -52,7 +52,7 @@ Xem hướng dẫn bổ sung trong [BACKEND](BACKEND/README.md) và [DATABASE](D
 | --- | --- | --- |
 | Đăng ký, đăng nhập, tài khoản | OTP, Google OAuth, đổi và khôi phục mật khẩu, sổ địa chỉ, phân quyền theo vai trò | Cần thử email và OAuth bằng thông tin của cửa hàng. Chưa có bước reCAPTCHA sau ba lần sai. Refresh token dùng cookie HttpOnly, access token của giao diện còn dùng sessionStorage. |
 | Tra cứu và so sánh | Tìm theo tên, SKU, hãng, danh mục bằng tiếng Việt có hoặc không dấu. Bộ lọc kỹ thuật, so sánh tối đa bốn món cùng nhóm, làm nổi bật khác biệt. Bán chạy tính theo số lượng trong đơn đã giao. | Cần đo lại mục tiêu dưới một giây trên quy mô kho và lưu lượng triển khai. |
-| Giỏ hàng, đặt hàng và theo dõi | Giỏ và voucher trên trình duyệt tách theo tài khoản, chọn từng món, đặt COD hoặc nhận tại showroom, theo dõi trạng thái, hủy và mua lại. | Chưa đồng bộ toàn bộ thao tác giỏ giữa nhiều thiết bị. Phí giao hiện tính theo phương thức. Còn thiếu tích hợp cổng thanh toán, giữ kho 15 phút chờ giao dịch, tính phí và nhận trạng thái trực tiếp từ GHN/GHTK. |
+| Giỏ hàng, đặt hàng và theo dõi | Giỏ lưu theo tài khoản trên máy chủ, chọn từng món, báo phí theo khu vực, thanh toán COD, VNPAY, VietQR hoặc MoMo, theo dõi trạng thái, hủy và mua lại. | Voucher được lưu tại thiết bị. GHN trả báo phí theo kiện. Các phương thức giao của cửa hàng dùng bảng giá riêng. Tự giải phóng kho sau phiên trả tiền hết hạn và hoàn tiền qua cổng cần quy trình riêng. |
 | AI Chat, AI Builder và PC Builder | Truy xuất tri thức sản phẩm, lọc yêu cầu riêng, kiểm tra socket, RAM, nguồn và kích thước, chuyển cấu hình sang giỏ và xuất PDF/Excel. | Thông số vật lý cần được nhập chính xác cho từng mẫu. Phân tích ngôn ngữ mở qua Gemini cần khóa dịch vụ. |
 | Xử lý đơn, tư vấn và bảo hành | Nhân viên xử lý đơn, nhập mã vận đơn, xem lịch sử, nhận phiếu hỗ trợ, trả lời, ghi chú và tạo yêu cầu đổi trả. Phiếu mới được phân lần lượt cho nhân viên đang trực. Khách có thể đóng và mở lại phiếu. | Chưa triển khai nhắc sau 15 phút và tự đóng sau 30 phút cho phiên live chat. Cần chính sách lưu trữ và sao lưu để bảo đảm thời hạn lưu lịch sử. |
 | Quản lý sản phẩm, tri thức và báo cáo | Sửa thông số cấu trúc, giá và tồn kho. Có đồng bộ vector, quản lý prompt, xuất dữ liệu huấn luyện, báo cáo doanh thu, tồn kho và xuất báo cáo. | Các kiểm tra kỹ thuật chính nằm trong mã nguồn. Không phải mọi quy tắc JSON nhập qua giao diện đều được thực thi động. Huấn luyện mô hình và đo chuyển đổi đầu cuối cần triển khai riêng. |

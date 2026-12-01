@@ -1,9 +1,9 @@
 import { apiBaseUrl, request } from "@store/services/http.js";
 
-export function requestBuildSuggestion({ budget, purpose, selectedSlots, requirements = "", includeMonitor = false }) {
+export function requestBuildSuggestion({ budget, purpose, selectedSlots, requirements = "", includeMonitor = false, locked, economy = false }) {
   return request("/ai/build", {
     method: "POST",
-    body: JSON.stringify({ budget, purpose, includeMonitor, selectedSlots, requirements }),
+    body: JSON.stringify({ budget, purpose, includeMonitor, selectedSlots, requirements, locked, economy }),
   });
 }
 

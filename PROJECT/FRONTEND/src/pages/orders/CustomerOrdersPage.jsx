@@ -62,7 +62,7 @@ function formatDateTime(value) {
 
 export function CustomerOrdersPage() {
   const navigate = useNavigate();
-  const { addItem } = useCart();
+  const { refreshCart } = useCart();
   const apiEnabled = isApiConfigured();
   const savedProfile = useMemo(() => readStorage("nova-profile", null), []);
 
@@ -146,9 +146,7 @@ export function CustomerOrdersPage() {
       const result = await reorderOrder(order.id);
       const addedItems = result?.addedItems || [];
       const skippedItems = result?.skippedItems || [];
-      addedItems.forEach(({ product, quantity }) => {
-        addItem(product, quantity);
-      });
+      await refreshCart();
       if (skippedItems.length > 0) {
         const names = skippedItems.map((s) => `${s.productName} (${s.reason})`).join(", ");
         sessionStorage.setItem(

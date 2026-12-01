@@ -15,3 +15,5 @@ AISERVICE/.venv/
 BACKEND/.local/
 BACKEND/appsettings.Development.json
 BACKEND/backups/
+
+DATABASE/uploads/

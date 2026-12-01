@@ -444,3 +444,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.ai-conditions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+.ai-conditions > div { display: flex; align-items: center; border: 1px solid #c6cbcf; border-radius: .45rem; overflow: hidden; }
+.ai-conditions button { padding: .4rem .55rem; background: transparent; color: inherit; border: 0; cursor: pointer; }
+.ai-conditions input { min-width: 0; width: 10rem; padding: .4rem; }

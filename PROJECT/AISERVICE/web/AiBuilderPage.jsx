@@ -44,6 +44,8 @@ export function AiBuilderPage() {
   const [purpose, setPurpose] = useState("gaming");
   const [selectedSlots, setSelectedSlots] = useState(DEFAULT_SELECTED_SLOTS);
   const [requirements, setRequirements] = useState("");
+  const [economyBuild, setEconomyBuild] = useState(null);
+  const [comparison, setComparison] = useState(null);
   const [response, setResult] = useState(null);
   const requestKey = JSON.stringify([budget, purpose, selectedSlots, requirements]);
   const result = response?.requestKey === requestKey ? response : null;
@@ -77,16 +79,26 @@ export function AiBuilderPage() {
   const canAdd = result && currentTotal <= budget && report.overallStatus !== "ERROR"
     && Object.keys(result.build).length > 0;
 
+  const [editing, setEditing] = useState(null);
+  function editClause(i, text) {
+    const clauses = requirements.split(/[,;\n]+/);
+    clauses[i] = text;
+    setRequirements(clauses.filter(c => c.trim()).join(", ").trim());
+    setEditing(null);
+  }
+
   function toggleSlot(slot) {
     setSelectedSlots((current) => current.includes(slot)
       ? current.filter((item) => item !== slot)
       : [...current, slot]);
   }
 
-  async function generateBuild(event) {
-    event.preventDefault();
+  async function generateBuild(event, locked) {
+    event?.preventDefault();
+    setComparison(null);
+    setEconomyBuild(null);
     setMessage("");
-    setResult(null);
+    if (!locked) setResult(null);
     setIsLoading(true);
     if (apiEnabled) {
       try {
@@ -94,14 +106,14 @@ export function AiBuilderPage() {
           budget,
           purpose,
           selectedSlots: effectiveSelectedSlots,
-          requirements,
+          requirements, locked,
         });
         const selected = Object.fromEntries(suggestion.items.map((item) => [getBuilderSlot(item), item]));
-        setResult({ requestKey, build: selected, report: suggestion.report, explanation: suggestion.explanation });
+        setResult({ requestKey, build: selected, ...suggestion, report: suggestion.report });
         return;
       } catch (error) {
         console.error("Không thể tải gợi ý cấu hình.", error);
-        setResult(null);
+        if (!locked) setResult(null);
         setMessage(error.message);
         return;
       } finally {
@@ -158,6 +170,17 @@ export function AiBuilderPage() {
     setIsLoading(false);
   }
 
+  async function compareEconomy() {
+    setIsLoading(true);
+    setMessage("");
+    try {
+      const cheaper = await requestBuildSuggestion({budget, purpose, selectedSlots:effectiveSelectedSlots, requirements, economy:true});
+      if (cheaper.total >= currentTotal) setMessage("Chưa tìm được cấu hình nào tiết kiệm hơn với các điều kiện này.");
+      else setEconomyBuild(cheaper);
+    } catch (error) { setMessage(error.message); }
+    finally { setIsLoading(false); }
+  }
+
   function replacePart(type, productId) {
     const replacement = products.find((item) => item.id === productId && getBuilderSlot(item) === type);
     if (!replacement || !result) return;
@@ -167,6 +190,10 @@ export function AiBuilderPage() {
       [type]: replacement,
     };
 
+    if (apiEnabled) {
+      generateBuild(null, Object.fromEntries(Object.entries(nextBuild).map(([slot, item]) => [slot, item.id])));
+      return;
+    }
     const total = Object.values(nextBuild).reduce((sum, item) => sum + item.price, 0);
     if (total > budget && total >= currentTotal) {
       setMessage(`Linh kiện này làm tổng cấu hình vượt ngân sách ${formatPrice(budget)}.`);
@@ -260,6 +287,15 @@ export function AiBuilderPage() {
               Điều kiện cụ thể sẽ được lọc theo thông số sản phẩm.
             </small>
           </label>
+          {requirements.trim() && <div className="ai-conditions" aria-label="Chỉnh từng điều kiện">
+            {requirements.split(/[,;\n]+/).map((clause, i) => clause.trim() && <div key={i}>
+              {editing?.index === i ? <>
+                <input aria-label="Nội dung điều kiện" maxLength={500} value={editing.text} onChange={e => setEditing({index:i,text:e.target.value})}/>
+                <button type="button" onClick={() => editClause(i, editing.text)}>Lưu</button>
+              </> : <button type="button" title="Sửa điều kiện" onClick={() => setEditing({index:i,text:clause.trim()})}>{clause.trim()} ✎</button>}
+              <button type="button" aria-label={`Bỏ điều kiện ${clause.trim()}`} onClick={() => editClause(i,"")}>×</button>
+            </div>)}
+          </div>}
           <button type="submit" className="button-primary ai-submit" disabled={isLoading || (!effectiveSelectedSlots.length && !requirements.trim())}>{isLoading ? "Đang phân tích..." : "✦ Gợi ý linh kiện cần mua"}</button>
           <div className="ai-disclaimer">AI chỉ đề xuất các nhóm đã chọn; tương thích với linh kiện bạn đã có cần được xác nhận theo thông số thực tế.</div>
         </form>
@@ -277,6 +313,8 @@ export function AiBuilderPage() {
                 <h2>Linh kiện đề xuất để mua</h2>
                 <p>{apiEnabled ? "Linh kiện đang có trong kho NOVA PC" : "Linh kiện từ danh mục demo"}</p>
               </div>
+              {result.required?.length > 0 && <p><strong>Bắt buộc</strong> · {result.required.join(" · ")}</p>}
+              {result.preferred?.length > 0 && <p><strong>Ưu tiên nếu có</strong> · {result.preferred.join(" · ")}</p>}
               {result.explanation && <p>{result.explanation}</p>}
               <div className="ai-parts">
                 {buildParts.map(({ type, label }) => {
@@ -284,7 +322,7 @@ export function AiBuilderPage() {
                   if (!product) return null;
                   const options = [
                     product,
-                    ...products.filter((item) => getBuilderSlot(item) === type && item.id !== product.id),
+                    ...products.filter((item) => getBuilderSlot(item) === type && item.id !== product.id && (!apiEnabled || result.alternatives?.[type]?.includes(item.id))),
                   ];
                   return (
                     <div className="ai-part-row" key={type}>
@@ -297,11 +335,12 @@ export function AiBuilderPage() {
                         <div className="ai-part-info">
                           <strong>{product.name}</strong>
                           <small>{product.sku || product.id}</small>
-                          {options.length > 1 && !requirements.trim() && (
+                          {result.reasons?.[type] && <small>{result.reasons[type]}</small>}
+                          {options.length > 1 && (
                             <select
                               aria-label={`Thay ${label}`}
-                              value={product.id}
-                              onChange={(event) => replacePart(type, event.target.value)}
+                              disabled={isLoading} value={comparison?.type === type ? comparison.item.id : product.id}
+                              onChange={(event) => setComparison(event.target.value === product.id ? null : {type, item: options.find(p => p.id === event.target.value)})}
                             >
                               {options.map((option) => (
                                 <option value={option.id} key={option.id}>{option.name}</option>
@@ -315,9 +354,24 @@ export function AiBuilderPage() {
                   );
                 })}
               </div>
+              {apiEnabled && <button type="button" className="ai-build-link" disabled={isLoading} onClick={compareEconomy}>So với cấu hình tiết kiệm hơn</button>}
+              {economyBuild && <section className="checkout-card" aria-label="Cấu hình tiết kiệm">
+                <h3>Tiết kiệm {formatPrice(currentTotal - economyBuild.total)}</h3>
+                <p>{formatPrice(currentTotal)} → <strong>{formatPrice(economyBuild.total)}</strong>. Các linh kiện thay đổi:</p>
+                <ul>{economyBuild.items.filter(item => item.id !== result.build[getBuilderSlot(item)]?.id).map(item =>
+                  <li key={item.id}>{result.build[getBuilderSlot(item)]?.name} → <strong>{item.name}</strong> ({formatPrice(item.price)})</li>)}</ul>
+                <p>{economyBuild.explanation}</p>
+                <button type="button" disabled={isLoading} onClick={() => generateBuild(null,Object.fromEntries(economyBuild.items.map(item => [getBuilderSlot(item),item.id])))}>Chọn cấu hình tiết kiệm</button>
+              </section>}
+              {comparison && <section className="checkout-card" aria-label="So sánh cấu hình">
+                <h3>So sánh hai phương án</h3>
+                {[result.build[comparison.type], comparison.item].map((item, i) => <p key={item.id}><strong>{i ? "Phương án thay thế" : "Đang chọn"}</strong><br/>{item.name} · {formatPrice(item.price)}<br/>{item.specs?.slice(0,3).join(" · ")}</p>)}
+                <p>Chênh lệch {formatPrice(comparison.item.price - result.build[comparison.type].price)} · Tổng mới {formatPrice(currentTotal + comparison.item.price - result.build[comparison.type].price)}</p>
+                <button type="button" disabled={isLoading} onClick={() => {replacePart(comparison.type, comparison.item.id); setComparison(null);}}>Áp dụng phương án thay thế</button>
+              </section>}
               <div className="ai-total"><span>Tổng cấu hình</span><strong>{formatPrice(currentTotal)}</strong></div>
               <div className={`ai-fit ${canAdd ? "" : "ai-fit-warning"}`}>
-                {currentTotal <= budget ? `Trong ngân sách ${formatPrice(budget)}` : `Vượt ngân sách ${formatPrice(budget)}`}
+                {currentTotal <= (result.budget ?? budget) ? `Trong ngân sách ${formatPrice(result.budget ?? budget)}` : `Vượt ngân sách ${formatPrice(result.budget ?? budget)}`}
               </div>
               {report.layers.flatMap((layer) => layer.findings.filter((finding) => finding.severity !== "PASS" && finding.severity !== "INFO"))
                 .map((finding, index) => <p className="compatibility-alert" key={index}>{finding.message}</p>)}

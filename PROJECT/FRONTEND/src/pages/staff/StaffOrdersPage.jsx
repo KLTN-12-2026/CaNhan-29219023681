@@ -1,3 +1,4 @@
+import { dispatchGhn, confirmBankReceipt } from "../../services/api.js";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -230,6 +231,12 @@ export function StaffOrdersPage() {
     setBusy(true);
     setFeedback({ type: "", text: "" });
     try {
+      if (order.shippingMethod === "ghn" && nextStatus === "Đang giao") {
+        const waybill = await dispatchGhn(order.id);
+        await refreshData({silent:true});
+        setFeedback({type:"success",text:`Đã tạo vận đơn GHN ${waybill.trackingCode}.`});
+        return;
+      }
       const updated = await updateStaffOrderStatus(order.id, nextStatus, reason, nextStatus === "Đang giao" ? trackingCode.trim() || null : null);
       setTrackingCode("");
       updateOrderLocal(updated);
@@ -455,11 +462,31 @@ export function StaffOrdersPage() {
                   <p><strong>Điện thoại:</strong> {selectedOrder.phone}</p>
                   {selectedOrder.email && <p><strong>Email:</strong> {selectedOrder.email}</p>}
                   <p><strong>Địa chỉ:</strong> {selectedOrder.address}</p>
-                  {selectedOrder.shippingMethod && <p><strong>Hình thức nhận hàng:</strong> {{ showroom: "Nhận tại showroom", express: "Giao hỏa tốc", standard: "Giao tiêu chuẩn" }[selectedOrder.shippingMethod]}</p>}
+                  {selectedOrder.parcelDescription && <p><strong>Kiện khai với GHN:</strong> {selectedOrder.parcelDescription}</p>}
+                  {selectedOrder.trackingCode && <p><strong>Mã vận đơn:</strong> {selectedOrder.trackingCode}</p>}
+                  {selectedOrder.shippingMethod && <p><strong>Hình thức nhận hàng:</strong> {{ ghn:"Giao Hàng Nhanh (GHN)", showroom: "Nhận tại showroom", express: "Giao hỏa tốc", standard: "Giao tiêu chuẩn" }[selectedOrder.shippingMethod]}</p>}
                 </div>
                 <div className="stf-info-box">
                   <h3>Thanh toán &amp; Ghi chú</h3>
                   <p><strong>Phương thức:</strong> {selectedOrder.paymentMethod || "COD"}</p>
+                  {selectedOrder.paymentMethod === "vietqr" && <div>
+                    <p>Nội dung chuyển khoản: <strong>{selectedOrder.transferMemo}</strong></p>
+                    {selectedOrder.paymentStatus === "success" ? <strong>Đã đối soát tiền vào</strong> : selectedOrder.status === "Chờ xác nhận" && <form key={selectedOrder.id} onSubmit={async event => {
+                      event.preventDefault();
+                      const fields = new FormData(event.currentTarget);
+                      setBusy(true);
+                      try {
+                        await confirmBankReceipt(selectedOrder.id,fields.get("reference"),Number(fields.get("received")));
+                        await refreshData({silent:true});
+                        setFeedback({type:"success", text:"Đã xác nhận tiền vào theo sao kê."});
+                      } catch (error) {setFeedback({type:"error",text:error.message});}
+                      finally {setBusy(false);}
+                    }}>
+                      <label>Mã giao dịch trên sao kê <input name="reference" required maxLength={80}/></label>
+                      <label>Số tiền thực nhận (₫) <input type="number" name="received" min="1" step="1" required/></label>
+                      <button type="submit" disabled={busy}>Xác nhận đã nhận tiền theo sao kê</button>
+                    </form>}
+                  </div>}
                   {selectedOrder.promotionCode && (
                     <p><strong>Mã giảm giá:</strong> {selectedOrder.promotionCode} (-{formatVnd(selectedOrder.discountAmount)})</p>
                   )}
@@ -658,7 +685,7 @@ export function StaffOrdersPage() {
 
                 {selectedOrder.status === "Đang xử lý" && (
                   <>
-                    {selectedOrder.shippingMethod !== "showroom" && (
+                    {!["ghn","showroom"].includes(selectedOrder.shippingMethod) && (
                       <label className="stf-form-field">
                         <span>Mã vận đơn (tùy chọn)</span>
                         <input maxLength={100} value={trackingCode} onChange={(event) => setTrackingCode(event.target.value)} />
@@ -678,7 +705,7 @@ export function StaffOrdersPage() {
                       disabled={busy}
                       onClick={() => handleTransition(selectedOrder, "Đang giao")}
                     >
-                      {busy ? "Đang cập nhật…" : selectedOrder.shippingMethod === "showroom" ? "Sẵn sàng nhận tại showroom" : "Chuyển giao vận chuyển"}
+                      {busy ? "Đang cập nhật…" : selectedOrder.shippingMethod === "showroom" ? "Sẵn sàng nhận tại showroom" : selectedOrder.shippingMethod === "ghn" ? "Tạo vận đơn GHN" : "Chuyển giao vận chuyển"}
                     </button>
                   </>
                 )}

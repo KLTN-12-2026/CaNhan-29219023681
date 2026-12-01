@@ -125,7 +125,14 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
+builder.Services.AddHttpClient("ghn", client => client.Timeout = TimeSpan.FromSeconds(4));
+builder.Services.AddHttpClient("momo", client => client.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddScoped<GhnDelivery>();
 var app = builder.Build();
+ProductPhotos.Map(app);
+GhnDelivery.MapRoutes(app);
+app.MapWallets();
+app.MapCommerce();
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -1056,6 +1063,7 @@ app.MapGet("/api/admin/products", async (
     var products = await db.Products.AsNoTracking()
         .Include(product => product.Category)
         .Include(product => product.Specification)
+        .Include(product => product.Images)
         .OrderBy(product => product.Name)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AdminProductDto>>.Ok(products.Select(CatalogMapper.ToAdminProductDto).ToList()));
@@ -1088,6 +1096,9 @@ app.MapPost("/api/admin/products", async (
         return Results.BadRequest(ApiResponse<object>.Fail("Danh mục sản phẩm không tồn tại."));
     }
 
+    string image;
+    try { image = await ProductPhotos.Save(request.Image!, app.Environment, app.Configuration, cancellationToken); }
+    catch (InvalidDataException error) { return Results.BadRequest(ApiResponse<object>.Fail(error.Message)); }
     var product = new Product
     {
         Id = Guid.NewGuid(),
@@ -1097,7 +1108,7 @@ app.MapPost("/api/admin/products", async (
         Slug = id!,
         Sku = id!,
         Price = request.Price,
-        ThumbnailUrl = request.Image!.Trim(),
+        ThumbnailUrl = image,
         StockQuantity = request.InStock,
         IsActive = request.IsActive,
         CreatedAt = DateTimeOffset.UtcNow,
@@ -1124,7 +1135,7 @@ app.MapPut("/api/admin/products/{id}", async (
     {
         return Results.BadRequest(ApiResponse<object>.Fail(validationError ?? "Mã sản phẩm không hợp lệ."));
     }
-    var product = await db.Products.Include(item => item.Category).Include(item => item.Specification)
+    var product = await db.Products.Include(item => item.Category).Include(item => item.Specification).Include(item => item.Images)
         .FirstOrDefaultAsync(item => item.Slug == id, cancellationToken);
     if (product is null)
     {
@@ -1139,10 +1150,18 @@ app.MapPut("/api/admin/products/{id}", async (
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Danh mục sản phẩm không tồn tại."));
     }
+    string image;
+    try { image = await ProductPhotos.Save(request.Image!, app.Environment, app.Configuration, cancellationToken); }
+    catch (InvalidDataException error) { return Results.BadRequest(ApiResponse<object>.Fail(error.Message)); }
     product.CategoryId = category.Id;
     product.Category = category;
     product.Name = request.Name!.Trim();
-    product.ThumbnailUrl = request.Image!.Trim();
+    if (image != CatalogMapper.ToProductDto(product).Image)
+    {
+        var cover = product.Images.OrderByDescending(i => i.IsPrimary).ThenBy(i => i.DisplayOrder).FirstOrDefault();
+        if (cover != null) cover.ImageUrl = image;
+    }
+    product.ThumbnailUrl = image;
     product.Price = request.Price;
     product.StockQuantity = request.InStock;
     product.IsActive = request.IsActive;
@@ -1252,6 +1271,7 @@ app.MapPost("/api/promotions/validate", async (
 });
 
 app.MapPost("/api/orders", async (
+    GhnDelivery ghn,
     CreateOrderRequest request,
     ApplicationDbContext db,
     ClaimsPrincipal principal,
@@ -1269,8 +1289,9 @@ app.MapPost("/api/orders", async (
         request.Items is null ||
         request.Items.Count is < 1 or > 100 ||
         request.Items.Any(item => item is null || string.IsNullOrWhiteSpace(item.ProductId) || item.Quantity < 1 || item.Quantity > 99) ||
-        request.PaymentMethod is not ("cod" or "bank") ||
-        request.ShippingMethod is not (null or "standard" or "express" or "showroom") ||
+        request.PaymentMethod is not ("cod" or "bank" or "vnpay" or "vietqr" or "momo") ||
+        (request.PaymentMethod is ("momo" or "vietqr" or "vnpay") && !WalletPayments.Enabled(request.PaymentMethod,app.Configuration)) ||
+        request.ShippingMethod is not (null or "standard" or "express" or "showroom" or "ghn") ||
         request.RequestId == Guid.Empty ||
         (!string.IsNullOrWhiteSpace(request.PromotionCode) && request.PromotionCode.Trim().Length > 50))
     {
@@ -1296,7 +1317,7 @@ app.MapPost("/api/orders", async (
                 : Results.Conflict(ApiResponse<object>.Fail("Mã yêu cầu đặt hàng không hợp lệ."));
         }
     }
-    var inventory = await db.Products
+    var inventory = await db.Products.Include(p => p.Specification)
         .Where(product => Enumerable.Contains(productIds, product.Slug) && product.IsActive)
         .ToDictionaryAsync(product => product.Slug, cancellationToken);
 
@@ -1372,14 +1393,38 @@ app.MapPost("/api/orders", async (
         }
         order.DiscountAmount = appliedVoucher.Evaluate(order.TotalAmount);
     }
+    GhnShipment? ghnShipment = null;
+    long carrierFee = 0;
+    if (request.ShippingMethod == "ghn")
+    {
+        if (request.PaymentMethod == "bank") return Results.BadRequest(ApiResponse<object>.Fail("Vui lòng chọn VietQR để đối soát chuyển khoản cho đơn GHN."));
+        if (!request.ExpectedShippingFee.HasValue) return Results.BadRequest(ApiResponse<object>.Fail("Cần báo phí GHN trước khi đặt hàng."));
+        try { (ghnShipment,carrierFee) = await ghn.Quote(request.Address,request.GhnDestination,quantities,inventory,request.PaymentMethod == "cod",(long)order.DiscountAmount,cancellationToken); }
+        catch (GhnError e) {return Results.UnprocessableEntity(ApiResponse<object>.Fail(e.Message));}
+    }
+
+    if (ghnShipment != null)
+    {
+        var address = CatalogMapper.ReadShipping(order.ShippingAddress);
+        address.Ghn = ghnShipment;
+        order.ShippingAddress = CatalogMapper.WriteShipping(address);
+    }
+    var quote = CommerceIntegrations.Quote(request.Address, app.Configuration);
     order.ShippingFee = request.ShippingMethod switch
     {
         "showroom" => 0,
-        "express" => 90_000,
-        "standard" => 45_000,
+        "ghn" => carrierFee,
+        "express" => quote.Express,
+        "standard" => quote.Standard,
         _ => OrderWorkflow.ShippingFeeFor(order.TotalAmount),
     };
+    if (request.ExpectedShippingFee is { } expected && expected != order.ShippingFee)
+        return Results.Conflict(ApiResponse<object>.Fail("Phí vận chuyển đã thay đổi. Hãy tải lại báo giá."));
     order.FinalAmount = order.TotalAmount - order.DiscountAmount + order.ShippingFee;
+    if (ghnShipment != null && request.PaymentMethod == "cod" && order.FinalAmount > 50000000)
+        return Results.BadRequest(ApiResponse<object>.Fail("GHN thu hộ tối đa 50 triệu đồng. Vui lòng chọn thanh toán trước hoặc phương thức giao khác."));
+    if (request.PaymentMethod == "momo" && order.FinalAmount is < 1000 or > 50000000)
+        return Results.BadRequest(ApiResponse<object>.Fail("MoMo hỗ trợ đơn từ 1.000 đến 50.000.000 ₫. Vui lòng chọn phương thức khác."));
     if (order.FinalAmount > 0)
     {
         order.Payments.Add(new PaymentTransaction
@@ -1392,6 +1437,15 @@ app.MapPost("/api/orders", async (
         });
     }
 
+    await LockCart(db, userId, cancellationToken);
+    var purchasedLines = await db.CartItems.Include(i => i.Product)
+        .Where(i => i.Cart.UserId == userId && Enumerable.Contains(productIds, i.Product.Slug)).ToListAsync(cancellationToken);
+    foreach (var line in purchasedLines)
+    {
+        var remaining = line.Quantity - quantities[line.Product.Slug];
+        if (remaining <= 0) db.CartItems.Remove(line);
+        else line.UpdateQuantity(remaining);
+    }
     db.Orders.Add(order);
     await db.SaveChangesAsync(cancellationToken);
     await transaction.CommitAsync(cancellationToken);
@@ -1436,6 +1490,8 @@ app.MapPost("/api/me/orders/{id:guid}/cancel", async (
     {
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy đơn hàng."));
     }
+    if (await CommerceIntegrations.PaymentRestriction(order, OrderStatus.Cancelled, db, cancellationToken) is { } restriction)
+        return Results.Conflict(ApiResponse<object>.Fail(restriction));
     if (order.Status != OrderStatus.Pending)
     {
         return Results.Conflict(ApiResponse<object>.Fail("Chỉ có thể hủy đơn hàng đang chờ xác nhận."));
@@ -1584,6 +1640,8 @@ app.MapPost("/api/v1/orders/{orderId:guid}/cancel", async (
     {
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy đơn hàng."));
     }
+    if (await CommerceIntegrations.PaymentRestriction(order, OrderStatus.Cancelled, db, cancellationToken) is { } restriction)
+        return Results.Conflict(ApiResponse<object>.Fail(restriction));
     if (order.Status != OrderStatus.Pending)
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Đơn hàng đã được đóng gói hoặc đang giao nên không thể hủy trực tuyến."));
@@ -1621,6 +1679,8 @@ app.MapPost("/api/v1/cart/reorder/{orderId:guid}", async (
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy đơn hàng."));
     }
 
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    await LockCart(db, GetUserId(principal), cancellationToken);
     var cart = await LoadCartAsync(db, userId, cancellationToken);
     var added = new List<ReorderAddedItemDto>();
     var skipped = new List<ReorderSkippedItemDto>();
@@ -1660,6 +1720,7 @@ app.MapPost("/api/v1/cart/reorder/{orderId:guid}", async (
 
     cart.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
+    await transaction.CommitAsync(cancellationToken);
 
     var totalCartItems = cart.Items.Sum(i => i.Quantity);
     var message = skipped.Count == 0
@@ -1692,7 +1753,7 @@ app.MapGet("/api/v1/shipping/track/{trackingCode}", async (
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy mã vận đơn cho tài khoản của bạn."));
     }
 
-    return Results.Ok(ApiResponse<ShippingTrackDto>.Ok(BuildShippingTrack(order)));
+    return Results.Ok(ApiResponse<ShippingTrackDto>.Ok(await CommerceIntegrations.Track(BuildShippingTrack(order), app.Configuration, app.Services.GetRequiredService<IHttpClientFactory>(), cancellationToken)));
 }).RequireAuthorization(policy => policy.RequireRole("Customer"));
 
 app.MapGet("/api/admin/orders", async (
@@ -1722,6 +1783,11 @@ app.MapPut("/api/admin/orders/{id:guid}/status", async (
     {
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy đơn hàng."));
     }
+    var shipment = CatalogMapper.ReadShipping(order.ShippingAddress).Ghn;
+    if (shipment != null && (nextStatus == OrderStatus.Shipping || nextStatus == OrderStatus.Cancelled && shipment.BookingStarted))
+        return Results.Conflict(ApiResponse<object>.Fail("Vui lòng xử lý vận đơn GHN tại chi tiết đơn của nhân viên."));
+    if (await CommerceIntegrations.PaymentRestriction(order, nextStatus, db, cancellationToken) is { } restriction)
+        return Results.Conflict(ApiResponse<object>.Fail(restriction));
     if (nextStatus == OrderStatus.Cancelled)
     {
         var restoreError = await RestoreInventoryAsync(db, order, cancellationToken);
@@ -1790,6 +1856,11 @@ app.MapPut("/api/staff/orders/{id:guid}/status", async (
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy đơn hàng."));
     }
 
+    var shipment = CatalogMapper.ReadShipping(order.ShippingAddress).Ghn;
+    if (shipment != null && (nextStatus == OrderStatus.Shipping || nextStatus == OrderStatus.Cancelled && shipment.BookingStarted))
+        return Results.Conflict(ApiResponse<object>.Fail("Vui lòng xử lý vận đơn GHN tại chi tiết đơn của nhân viên."));
+    if (await CommerceIntegrations.PaymentRestriction(order, nextStatus, db, cancellationToken) is { } restriction)
+        return Results.Conflict(ApiResponse<object>.Fail(restriction));
     var transition = OrderWorkflowEngine.ValidateTransition(order.Status, nextStatus, reason);
     if (!transition.Allowed)
     {
@@ -3796,6 +3867,8 @@ app.MapPost("/api/v1/cart/items-bulk", async (
         .Where(p => Enumerable.Contains(slugs, p.Slug))
         .ToDictionaryAsync(p => p.Slug, cancellationToken);
 
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    await LockCart(db, GetUserId(principal), cancellationToken);
     var cart = await LoadCartAsync(db, userId, cancellationToken);
     var added = new List<ReorderAddedItemDto>();
     var skipped = new List<ReorderSkippedItemDto>();
@@ -3830,6 +3903,7 @@ app.MapPost("/api/v1/cart/items-bulk", async (
 
     cart.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
+    await transaction.CommitAsync(cancellationToken);
 
     return Results.Ok(ApiResponse<BulkCartResultDto>.Ok(
         new BulkCartResultDto(added, skipped, cart.Items.Sum(i => i.Quantity)),
@@ -4052,7 +4126,7 @@ app.MapPost("/api/ai/build", async (
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Ngân sách hoặc mục đích sử dụng không hợp lệ."));
     }
-    if (request.Requirements?.Length > 500)
+    if (request.Requirements?.Length > 500 || request.Locked?.Count > 9)
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Yêu cầu riêng không được vượt quá 500 ký tự."));
     }
@@ -4063,11 +4137,14 @@ app.MapPost("/api/ai/build", async (
     }
 
     var available = await LoadAiCatalog(db, cancellationToken);
-    var plan = string.IsNullOrWhiteSpace(request.Requirements) ? null :
-        await CatalogConversation.Interpret(request.Requirements, [], available, true, app.Configuration, cancellationToken);
+    var clauses = AiConsultantService.SplitRequirements(request.Requirements ?? "");
+    var budget = AiConsultantService.BuilderBudget(request.Budget, request.Requirements ?? "");
+    var plan = string.IsNullOrWhiteSpace(clauses.Required) ? null :
+        await CatalogConversation.Interpret(clauses.Required, [], available, true, app.Configuration, cancellationToken);
     if (plan?.Intent is "answer" or "clarify") return Results.UnprocessableEntity(ApiResponse<object>.Fail(plan.Answer!));
-    var (selected, report, explanation) = AiConsultantService.SuggestBuild(request.Purpose, request.Budget, available,
-        request.IncludeMonitor, request.SelectedSlots, request.Requirements, plan?.Filters);
+    var recommendation = AiConsultantService.SuggestBuild(request.Purpose, budget, available,
+        request.IncludeMonitor, request.SelectedSlots, clauses.Required, plan?.Filters, request.Locked, clauses.Preferred, request.Economy);
+    var (selected, report, explanation) = recommendation;
     if (selected.Count == 0) return Results.UnprocessableEntity(ApiResponse<object>.Fail(explanation));
 
     var items = selected.Select(CatalogMapper.ToProductDto).ToList();
@@ -4075,9 +4152,10 @@ app.MapPost("/api/ai/build", async (
     return Results.Ok(ApiResponse<object>.Ok(new
     {
         request.Purpose,
-        request.Budget,
+        budget,
         total,
-        remainingBudget = request.Budget - total,
+        recommendation.Alternatives, recommendation.Reasons, recommendation.Required, recommendation.Preferred,
+        remainingBudget = budget - total,
         explanation,
         compatibilityChecked = true,
         items,
@@ -4092,9 +4170,47 @@ app.MapGet("/api/me/cart", async (ClaimsPrincipal principal, ApplicationDbContex
     {
         cart.Id,
         total = CatalogMapper.DecimalToLong(cart.GetTotalAmount()),
-        items = cart.Items.Select(item => new { productId = item.Product.Slug, item.Product.Name, quantity = item.Quantity, unitPrice = CatalogMapper.DecimalToLong(item.Product.Price) }),
+        items = cart.Items.Select(item => new { product = CatalogMapper.ToProductDto(item.Product), productId = item.Product.Slug, item.Product.Name, quantity = item.Quantity, unitPrice = CatalogMapper.DecimalToLong(item.Product.Price) }),
     }));
 }).RequireAuthorization();
+
+app.MapPatch("/api/me/cart/items", async (CartChange request, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken token) =>
+{
+    if (request.Items is null || request.Items.Count > 100 || request.Mode is not ("add" or "set" or "import")
+        || request.Items.Any(i => i is null || string.IsNullOrWhiteSpace(i.ProductId) || i.Quantity is < 0 or > 99))
+        return Results.BadRequest(ApiResponse<object>.Fail("Thay đổi giỏ hàng không hợp lệ."));
+    var userId = GetUserId(principal);
+    await using var transaction = await db.Database.BeginTransactionAsync(token);
+    await LockCart(db, userId, token);
+    var cart = await LoadCartAsync(db, userId, token);
+    foreach (var change in request.Items)
+    {
+        var line = cart.Items.FirstOrDefault(i => i.Product.Slug == change.ProductId);
+        var quantity = request.Mode switch {
+            "add" => (line?.Quantity ?? 0) + change.Quantity,
+            "import" => Math.Max(line?.Quantity ?? 0, change.Quantity),
+            _ => change.Quantity
+        };
+        if (quantity == 0)
+        {
+            if (line != null) db.CartItems.Remove(line);
+            continue;
+        }
+        var product = line?.Product ?? await db.Products.SingleOrDefaultAsync(p => p.Slug == change.ProductId, token);
+        if (product == null || !product.IsAvailable())
+        {
+            if (request.Mode == "import") continue;
+            return Results.Conflict(ApiResponse<object>.Fail("Sản phẩm đã hết hàng hoặc ngừng bán."));
+        }
+        quantity = Math.Min(quantity, Math.Min(99, product.StockQuantity));
+        if (line == null) cart.Items.Add(new CartItem { Id = Guid.NewGuid(), Product = product, ProductId = product.Id, Quantity = quantity, CreatedAt = DateTimeOffset.UtcNow });
+        else line.UpdateQuantity(quantity);
+    }
+    cart.UpdatedAt = DateTimeOffset.UtcNow;
+    await db.SaveChangesAsync(token);
+    await transaction.CommitAsync(token);
+    return Results.Ok(ApiResponse<object>.Ok(new { cart.Id }));
+}).RequireAuthorization(policy => policy.RequireRole("Customer"));
 
 app.MapPost("/api/me/cart/items", async (OrderLineRequest request, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
 {
@@ -4107,6 +4223,8 @@ app.MapPost("/api/me/cart/items", async (OrderLineRequest request, ClaimsPrincip
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Sản phẩm không còn đủ hàng."));
     }
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    await LockCart(db, GetUserId(principal), cancellationToken);
     var cart = await LoadCartAsync(db, GetUserId(principal), cancellationToken);
     var line = cart.Items.FirstOrDefault(item => item.ProductId == product.Id);
     if (line is null)
@@ -4119,6 +4237,7 @@ app.MapPost("/api/me/cart/items", async (OrderLineRequest request, ClaimsPrincip
     }
     cart.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
+    await transaction.CommitAsync(cancellationToken);
     return Results.Ok(ApiResponse<object>.Ok(new { cart.Id }, "Đã cập nhật giỏ hàng."));
 }).RequireAuthorization();
 
@@ -4257,7 +4376,7 @@ static string? ValidateAdminProduct(
         !Guid.TryParse(categoryId, out _) ||
         string.IsNullOrWhiteSpace(type) || type.Trim().Length > 50 ||
         string.IsNullOrWhiteSpace(name) || name.Trim().Length > 240 ||
-        string.IsNullOrWhiteSpace(image) || image.Trim().Length > 1000 ||
+        string.IsNullOrWhiteSpace(image) || (!ProductPhotos.IsUpload(image) && image.Trim().Length > 1000) ||
         price < 0 || oldPrice < 0 || rating is < 0 or > 5 || decimal.Round(rating, 1) != rating ||
         reviews < 0 || (badge?.Trim().Length ?? 0) > 40 ||
         (description?.Trim().Length ?? 0) > 2000 || inStock < 0 ||
@@ -4342,6 +4461,7 @@ static CustomerOrderDto ToCustomerOrder(Order order)
     {
         "paid" or "success" => "Đã thanh toán",
         "refunded" => "Đã hoàn tiền",
+        "failed" => "Thanh toán thất bại",
         _ when order.FinalAmount == 0 => "Không cần thanh toán",
         _ => "Chờ thanh toán",
     };
@@ -4360,7 +4480,7 @@ static CustomerOrderDto ToCustomerOrder(Order order)
         shipping.Name,
         shipping.Phone,
         shipping.Email,
-        shipping.Address,
+        shipping.Ghn?.FullAddress(shipping.Address) ?? shipping.Address,
         shipping.Note,
         paymentMethod,
         paymentStatus,
@@ -4428,7 +4548,7 @@ static StaffOrderDto ToStaffOrder(Order order)
         string.IsNullOrWhiteSpace(shipping.Name) ? "Khách vãng lai" : shipping.Name,
         shipping.Phone,
         shipping.Email,
-        shipping.Address,
+        shipping.Ghn?.FullAddress(shipping.Address) ?? shipping.Address,
         shipping.Note,
         order.Payments.OrderByDescending(payment => payment.PaidAt ?? DateTimeOffset.MinValue).FirstOrDefault()?.PaymentMethod ?? "COD",
         order.CancelReason,
@@ -4439,7 +4559,8 @@ static StaffOrderDto ToStaffOrder(Order order)
             CatalogMapper.DecimalToLong(item.UnitPrice),
             item.Quantity,
             item.Product.StockQuantity)).ToList(),
-        shipping.Method);
+        shipping.Method, order.Payments.OrderByDescending(p => p.PaidAt).FirstOrDefault()?.Status, WalletPayments.TransferMemo(order.Id), order.TrackingCode,
+        shipping.Ghn is { Items.Count: > 0 } parcel ? $"{parcel.Weight:N0} g · {parcel.Length} × {parcel.Width} × {parcel.Height} cm" : null);
 }
 
 static StaffTicketDto ToCustomerTicket(SupportTicket ticket) => ToStaffTicket(ticket) with { ResolutionNotes = null };
@@ -4487,9 +4608,13 @@ static async Task<string?> RestoreInventoryAsync(ApplicationDbContext db, Order 
     return null;
 }
 
+static Task<int> LockCart(ApplicationDbContext db, Guid userId, CancellationToken token) =>
+    db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({userId.ToString()}, 1))", token);
+
 static async Task<Cart> LoadCartAsync(ApplicationDbContext db, Guid userId, CancellationToken cancellationToken)
 {
-    var cart = await db.Carts.Include(item => item.Items).ThenInclude(item => item.Product)
+    var cart = await db.Carts.Include(item => item.Items).ThenInclude(item => item.Product).ThenInclude(product => product.Category)
+        .Include(item => item.Items).ThenInclude(item => item.Product).ThenInclude(product => product.Specification)
         .FirstOrDefaultAsync(item => item.UserId == userId, cancellationToken);
     if (cart is not null)
     {
@@ -4759,7 +4884,7 @@ static async Task<(string Reply, IReadOnlyList<Product> Suggestions)> BuildChatA
     }
     else if (ContainsAny(normalized, "giao hàng", "vận chuyển", "ship", "phí ship"))
     {
-        reply = "Khi thanh toán, giao tiêu chuẩn có phí 45.000 ₫, giao nhanh 90.000 ₫ và nhận tại showroom miễn phí.";
+        reply = "Phí giao hàng được báo theo địa chỉ và phương thức giao trước khi xác nhận đơn. Nhận tại showroom được miễn phí.";
     }
     else if (ContainsAny(normalized, "bảo hành", "đổi trả", "đổi hàng"))
     {

@@ -21,23 +21,45 @@ public static class AiConsultantService
     private static readonly Regex SingleMillionRegex = new(@"(\d+(?:[.,]\d+)?)\s*(?:triệu|tr\b|m\b)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly string[] DefaultBuildSlots = ["CPU", "Mainboard", "RAM", "VGA", "SSD", "PSU", "Case"];
     private sealed record Candidate(Product Product, BuildPartInput Part, double Score);
-    public sealed record Recommendation(IReadOnlyList<Product> Products, FourLayerCompatibilityReport? Report, string Explanation);
+    public sealed record Recommendation(IReadOnlyList<Product> Products, FourLayerCompatibilityReport? Report, string Explanation)
+    {
+        public Dictionary<string, string[]> Alternatives { get; init; } = new();
+        public Dictionary<string,string> Reasons { get; init; } = new();
+        public string[] Required { get; init; } = [];
+        public string[] Preferred { get; init; } = [];
+    }
+
+    internal static (string Required, string Preferred) SplitRequirements(string input)
+    {
+        var required = new List<string>();
+        var preferred = new List<string>();
+        foreach (var clause in Regex.Split(input, @"[,;\n]|\s+(?:và|va)\s+|(?=\b(?:ưu tiên|uu tien|bắt buộc|bat buoc)\b)", RegexOptions.IgnoreCase))
+        {
+            var text = clause.Trim();
+            if (text.Length == 0) continue;
+            (BuildPreferences.Fold(text).StartsWith("uu tien") ? preferred : required).Add(text);
+        }
+        return (string.Join(", ", required), string.Join(", ", preferred));
+    }
 
     internal static Recommendation SuggestBuild(string purpose, long budget, List<Product> available,
-        bool includeMonitor = false, IReadOnlyList<string>? selectedSlots = null, string? requirements = null, CatalogFilter[]? filters = null)
+        bool includeMonitor = false, IReadOnlyList<string>? selectedSlots = null, string? requirements = null, CatalogFilter[]? filters = null, Dictionary<string,string>? locked = null, string? preferred = null, bool economy = false)
     {
         var prefs = new BuildPreferences();
         if (filters is null && BuildPreferences.UnverifiedDetail(requirements ?? "") is { } detail)
             return new([], null, $"Chế độ cục bộ chưa kiểm chứng được điều kiện “{detail}”. Hãy điều chỉnh điều kiện hoặc bật Gemini để tra theo danh mục.");
         prefs.Apply(requirements ?? "");
-        if (filters is null && !string.IsNullOrWhiteSpace(requirements) && !prefs.Labels.Any() && prefs.SlotSelection.Count == 0)
+        if (filters is null && !string.IsNullOrWhiteSpace(requirements) && !prefs.Labels.Any() && prefs.SlotSelection.Count == 0 && BuilderBudget(long.MaxValue, requirements) == long.MaxValue)
             return new([], null, "Chưa xác định được điều kiện linh kiện trong yêu cầu. Bạn có thể ghi tên hãng, dòng CPU/GPU, dung lượng RAM/SSD hoặc công suất nguồn.");
         foreach (var filter in filters ?? []) prefs.Add(filter);
-        return Optimize(purpose, budget, available, selectedSlots ?? DefaultBuildSlots, prefs, includeMonitor);
+        var soft = new BuildPreferences();
+        soft.Apply(preferred ?? "");
+        return Optimize(purpose, budget, available, selectedSlots ?? DefaultBuildSlots, prefs, includeMonitor,
+            soft: soft, locked: locked, alternatives: true, economy: economy);
     }
 
     private static Recommendation Optimize(string purpose, long budget, List<Product> available,
-        IReadOnlyList<string> slots, BuildPreferences prefs, bool includeMonitor, IReadOnlyList<Guid>? relevant = null)
+        IReadOnlyList<string> slots, BuildPreferences prefs, bool includeMonitor, IReadOnlyList<Guid>? relevant = null, BuildPreferences? soft = null, Dictionary<string,string>? locked = null, bool alternatives = false, bool economy = false)
     {
         var requested = slots.Select(NormalizeRequestedSlot).ToHashSet();
         if (requested.Contains(null)) return new([], null, "Nhóm linh kiện chưa được hỗ trợ.");
@@ -85,10 +107,23 @@ public static class AiConsultantService
                     "SSD" => Math.Min(1, BuildPreferences.Capacity(slot, p, d) / 1000d),
                     _ => 0
                 };
-                choices.Add(new(p, part, weights[slot] * (fit + 0.45 * capability) + 0.1 * relevance.GetValueOrDefault(p.Id)));
+                var bonus = soft?.Slots.Contains(slot) == true && soft.Matches(slot, p, d) ? weights[slot] : 0;
+                var score = economy ? -(double)p.Price : bonus + weights[slot] * (fit + 0.45 * capability) + 0.1 * relevance.GetValueOrDefault(p.Id);
+                choices.Add(new(p, part, score));
             }
             if (choices.Count == 0) return new([], null, $"Kho hiện chưa có {slot} phù hợp. Điều kiện đã nhận: {labels}.");
             groups.Add(choices.OrderByDescending(c => c.Score).ThenBy(c => c.Product.Price).ThenBy(c => c.Product.Slug).ToArray());
+        }
+        var pools = groups.ToArray();
+        if (locked != null)
+        {
+            foreach (var (slot, slug) in locked)
+            {
+                var index = groups.FindIndex(group => group[0].Part.Slot == slot);
+                if (index < 0 || !groups[index].Any(c => c.Product.Slug == slug))
+                    return new([], null, $"Linh kiện đã chọn cho {slot} không còn đáp ứng điều kiện.");
+                groups[index] = groups[index].Where(c => c.Product.Slug == slug).ToArray();
+            }
         }
         var minimum = new decimal[groups.Count + 1];
         var upper = new double[groups.Count + 1];
@@ -137,8 +172,45 @@ public static class AiConsultantService
         var explanation = best.Length > 0 ? "Đã so sánh các tổ hợp theo nhu cầu, ngân sách và tương thích."
             : minimum[0] > budget ? $"Riêng các linh kiện rẻ nhất đạt điều kiện đã có tổng giá {minimum[0]:N0} ₫, vượt ngân sách."
             : "Chưa tìm được tổ hợp tương thích trong ngân sách này.";
+        if (best.Length > 0 && soft != null)
+        {
+            foreach (var slot in soft.Slots.Distinct())
+            {
+                var match = best.FirstOrDefault(c => c.Part.Slot == slot);
+                if (match == null || !soft.Matches(slot, match.Product, CatalogMapper.Read(match.Product)))
+                    explanation += $" Phương án này chưa đạt ưu tiên về {slot}.";
+            }
+        }
         if (labels.Length > 0) explanation += $" Điều kiện đã áp dụng: {labels}.";
-        return new(best.Select(c => c.Product).ToList(), report, explanation);
+        var options = new Dictionary<string,string[]>();
+        var reasons = new Dictionary<string,string>();
+        if (alternatives && best.Length > 0)
+        {
+            var total = best.Sum(c => c.Product.Price);
+            for (var i = 0; i < best.Length; i++)
+            {
+                var current = best[i];
+                var slot = current.Part.Slot;
+                var relevantSpecs = slot switch {
+                    "Mainboard" => string.Join(" · ", new[] {current.Part.Socket, current.Part.RamType}.Where(v => !string.IsNullOrWhiteSpace(v))),
+                    "CPU" => current.Product.Cpu?.TotalCores is > 0 and var cores ? $"{cores} nhân" : current.Part.Socket,
+                    "VGA" or "RAM" or "SSD" => BuildPreferences.Capacity(slot, current.Product, CatalogMapper.Read(current.Product)) is > 0 and var gb ? $"{gb} GB" : null,
+                    _ => null
+                };
+                var priceRank = pools[i].Count(c => c.Product.Price < current.Product.Price);
+                reasons[slot] = (string.IsNullOrEmpty(relevantSpecs) ? "" : relevantSpecs + ". ")
+                    + (priceRank == 0 ? "Mức giá thấp nhất trong nhóm đạt điều kiện." :
+                    $"Chiếm {current.Product.Price / Math.Max(1, total):P0} tổng giá. Bộ chọn cân đối giá và thông số theo nhu cầu sử dụng.");
+                options[current.Part.Slot] = pools[i].Where(c => c != current &&
+                    total - current.Product.Price + c.Product.Price <= budget &&
+                    Compatibility4LayerEngine.Evaluate(best.Select((b, j) => j == i ? c.Part : b.Part).ToList()).OverallStatus != "ERROR")
+                    .Select(c => c.Product.Slug).ToArray();
+            }
+        }
+        return new(best.Select(c => c.Product).ToList(), report, explanation)
+        {
+            Alternatives = options, Reasons = reasons, Required = prefs.Labels.Distinct().ToArray(), Preferred = soft?.Labels.Distinct().ToArray() ?? []
+        };
     }
 
     private static int ReadCount(string text, string pattern) =>
@@ -159,11 +231,14 @@ public static class AiConsultantService
         var prefs = new BuildPreferences();
         long budget = 20_000_000;
         var purpose = "gaming";
+        var soft = new BuildPreferences();
         foreach (var turn in recent.Where(IsBuildRequest).Append(prompt))
         {
             if (turn == prompt && filters is null && BuildPreferences.UnverifiedDetail(turn) is { } detail)
                 return Answer($"Chế độ cục bộ chưa kiểm chứng được điều kiện “{detail}”. Bạn muốn thay đổi điều kiện này thế nào?");
-            prefs.Apply(turn);
+            var clauses = SplitRequirements(turn);
+            prefs.Apply(clauses.Required);
+            soft.Apply(clauses.Preferred);
             var text = BuildPreferences.Fold(turn);
             if (Regex.IsMatch(text, @"\b(render|do hoa|blender|3d|premiere|ai|edit video)\b")) purpose = "creator";
             else if (Regex.IsMatch(text, @"\b(van phong|office|word|excel|hoc tap)\b")) purpose = "office";
@@ -174,7 +249,7 @@ public static class AiConsultantService
                 && long.TryParse(Regex.Replace(match.Value, @"\D", ""), out var vnd)) budget = vnd;
         }
         foreach (var filter in filters ?? []) prefs.Add(filter);
-        var result = Optimize(purpose, budget, available, DefaultBuildSlots, prefs, false, relevant);
+        var result = Optimize(purpose, budget, available, DefaultBuildSlots, prefs, false, relevant, soft);
         if (result.Report is not { } report) return Answer(result.Explanation);
         var total = result.Products.Sum(p => CatalogMapper.DecimalToLong(p.Price));
         var warnings = report.Layers.SelectMany(l => l.Findings).Where(f => f.Severity == "WARNING").Select(f => f.Message);
@@ -183,6 +258,12 @@ public static class AiConsultantService
             $"Tổng {total:N0} ₫, còn {budget - total:N0} ₫.", true, string.Join(" ", warnings),
             total, report.EstimatedWattage, report.RecommendedPsuWatt, result.Products);
     }
+    internal static long BuilderBudget(long ceiling, string requirements)
+    {
+        var text = BuildPreferences.Fold(requirements).Replace("trieu", "triệu");
+        return HasExplicitBudget(text) ? Math.Min(ceiling, (long)ParseBudgetVnd(text, false, false).Target) : ceiling;
+    }
+
     private static (decimal Min, decimal Target) ParseBudgetVnd(string normalized, bool isRender, bool isOffice)
     {
         var range = RangeMillionRegex.Match(normalized);

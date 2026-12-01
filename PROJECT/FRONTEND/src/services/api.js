@@ -563,3 +563,29 @@ export function deleteManagerProduct(id, hard = false) {
     method: "DELETE",
   });
 }
+
+export function shippingQuote(address, signal) {
+  return request("/checkout/quote", {method: "POST", signal, body: JSON.stringify({ address })});
+}
+
+export function startOrderPayment(orderId) {
+  return request(`/orders/${encodeURIComponent(orderId)}/payment`, {method: "POST"});
+}
+
+export function confirmBankReceipt(id, reference, amount) {
+  return request(`/staff/orders/${encodeURIComponent(id)}/vietqr/confirm`, {
+    method: "POST", body: JSON.stringify({reference, amount}),
+  });
+}
+
+export function fetchGhnAreas(province, signal) {
+  return request(`/ghn/areas?province=${encodeURIComponent(province)}`, {signal});
+}
+
+export function quoteGhn(payload, signal) {
+  return request("/ghn/quote", {method:"POST", body:JSON.stringify(payload), signal});
+}
+
+export function dispatchGhn(orderId) {
+  return request(`/staff/orders/${encodeURIComponent(orderId)}/ghn`, {method:"POST"});
+}

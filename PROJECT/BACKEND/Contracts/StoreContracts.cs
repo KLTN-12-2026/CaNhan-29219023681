@@ -35,7 +35,9 @@ public sealed record CreateOrderRequest(
     IReadOnlyList<OrderLineRequest> Items,
     string? PromotionCode,
     string? ShippingMethod = null,
-    Guid? RequestId = null);
+    Guid? RequestId = null, long? ExpectedShippingFee = null, NovaPc.Api.Services.GhnDestination? GhnDestination = null);
+
+public sealed record CartChange(string Mode, IReadOnlyList<OrderLineRequest> Items);
 
 public sealed record OrderLineRequest(string ProductId, int Quantity);
 
@@ -46,7 +48,7 @@ public sealed record BuildSuggestionRequest(
     string Purpose,
     bool IncludeMonitor = false,
     IReadOnlyList<string>? SelectedSlots = null,
-    string? Requirements = null);
+    string? Requirements = null, Dictionary<string,string>? Locked = null, bool Economy = false);
 
 public sealed record PromotionDto(
     string Code,
@@ -294,7 +296,7 @@ public sealed record StaffOrderDto(
     string PaymentMethod,
     string? CancellationReason,
     IReadOnlyList<StaffOrderItemDto> Items,
-    string? ShippingMethod = null);
+    string? ShippingMethod = null, string? PaymentStatus = null, string? TransferMemo = null, string? TrackingCode = null, string? ParcelDescription = null);
 
 public sealed record StaffTicketMessageDto(
     Guid Id,

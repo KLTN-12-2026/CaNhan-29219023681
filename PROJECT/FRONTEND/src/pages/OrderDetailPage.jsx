@@ -1,3 +1,4 @@
+import { OrderPayment, onlinePayments } from "../components/OrderPayment.jsx";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
@@ -50,7 +51,7 @@ function formatDateTime(value) {
 export function OrderDetailPage() {
   const { orderId } = useParams();
   const navigate = useNavigate();
-  const { addItem } = useCart();
+  const { refreshCart } = useCart();
 
   const [order, setOrder] = useState(null);
   const [tracking, setTracking] = useState(null);
@@ -117,7 +118,7 @@ export function OrderDetailPage() {
       const result = await reorderOrder(order.id);
       const addedItems = result?.addedItems || [];
       const skippedItems = result?.skippedItems || [];
-      addedItems.forEach(({ product, quantity }) => addItem(product, quantity));
+      await refreshCart();
       if (skippedItems.length > 0) {
         const names = skippedItems.map((s) => `${s.productName} (${s.reason})`).join(", ");
         sessionStorage.setItem(
@@ -429,7 +430,7 @@ export function OrderDetailPage() {
               <div className="uc6-info-list">
                 <div>
                   <span>Phương thức thanh toán:</span>
-                  <strong>{{ cod: "Thanh toán khi nhận hàng (COD)", bank: "Chuyển khoản ngân hàng" }[order.paymentMethod?.toLowerCase()]
+                  <strong>{{ cod: "Thanh toán khi nhận hàng (COD)", bank: "Chuyển khoản ngân hàng", ...onlinePayments }[order.paymentMethod?.toLowerCase()]
                     || order.paymentMethod || "Thanh toán khi nhận hàng (COD)"}</strong>
                 </div>
                 <div>
@@ -443,8 +444,9 @@ export function OrderDetailPage() {
                   </span>
                 </div>
                 <div>
+                  {order.statusCode === "PENDING" && order.paymentStatus === "Chờ thanh toán" && <OrderPayment key={order.id} orderId={order.id} method={order.paymentMethod} />}
                   <span>Hình thức nhận hàng:</span>
-                  <strong>{{ showroom: "Nhận tại showroom", express: "Giao hỏa tốc", standard: "Giao tiêu chuẩn" }[order.shippingMethod] || "Giao hàng"}</strong>
+                  <strong>{{ ghn:"Giao Hàng Nhanh (GHN)", showroom: "Nhận tại showroom", express: "Giao hỏa tốc", standard: "Giao tiêu chuẩn" }[order.shippingMethod] || "Giao hàng"}</strong>
                 </div>
               </div>
             </section>

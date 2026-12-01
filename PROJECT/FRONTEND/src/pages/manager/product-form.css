@@ -1,0 +1,9 @@
+.product-editor form label {display:grid; gap:5px; font-size:13px; font-weight:600; min-width:0}
+.product-editor :is(input:not([type=checkbox]), textarea, select) {box-sizing:border-box; width:100%; min-width:0; padding:9px 10px; border:1px solid #cbd1d9; border-radius:6px; background:white; font:inherit}
+.product-editor :is(input,textarea,select):focus-visible {outline:2px solid #306bd0; outline-offset:1px}
+.product-spec-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:12px 0 18px}
+.product-cover {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.product-cover img {width:84px;height:84px;object-fit:contain;border:1px solid #e2e6ec;border-radius:8px}
+.product-cover label {flex:1;min-width:min(200px,100%)}
+.product-cover small {color:#566373;font-weight:400}
+@media(max-width:600px){.product-editor form>div[style*="grid-template-columns"]{grid-template-columns:1fr!important}}

@@ -50,7 +50,7 @@ const PAGE_CONTENT = {
       {
         heading: "3. Thanh toán & Giao nhận",
         body: [
-          "Thanh toán khi nhận hàng (COD) hoặc tại showroom.",
+          "Thanh toán khi nhận hàng, tại showroom hoặc chọn VNPAY, chuyển khoản VietQR hay ví MoMo theo các phương thức đang mở ở bước đặt hàng.",
           "Miễn phí giao hàng nội thành Hà Nội & TP.HCM cho đơn hàng từ 2.000.000₫; hỗ trợ đồng kiểm khi nhận hàng toàn quốc.",
         ],
       },

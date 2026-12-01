@@ -470,6 +470,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         modelBuilder.Entity<CartItem>(entity =>
         {
             entity.ToTable("cart_items");
+            entity.Property(item => item.Id).ValueGeneratedNever();
             entity.HasIndex(item => new { item.CartId, item.ProductId }).IsUnique();
             entity.HasOne(item => item.Cart).WithMany(cart => cart.Items).HasForeignKey(item => item.CartId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(item => item.Product).WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Restrict);

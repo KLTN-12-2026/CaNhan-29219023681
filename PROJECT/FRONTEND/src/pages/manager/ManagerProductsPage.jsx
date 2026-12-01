@@ -10,16 +10,19 @@ import {
 } from "../../services/api.js";
 import { formatPrice } from "../../utils/format.js";
 
-const SPEC_TEMPLATES = {
-  CPU: ["Socket: LGA1700", "Nhân/Luồng: 10C / 16T", "TDP: 65W"],
-  Mainboard: ["Socket: LGA1700", "Chuẩn RAM: DDR5", "Form Factor: M-ATX"],
-  RAM: ["Chuẩn RAM: DDR5", "Dung lượng: 32GB (2x16GB)", "Bus: 5600MHz"],
-  "Card màn hình": ["VRAM: 8GB GDDR6", "TDP: 165W", "Chiều dài: 270mm"],
-  SSD: ["Dung lượng: 1TB", "Chuẩn: NVMe PCIe Gen4", "Đọc/Ghi: 7000/6000 MB/s"],
-  "PC Gaming": ["CPU: Intel Core i5", "VGA: RTX 4060 8GB", "RAM: 16GB DDR5"],
-  "PC văn phòng": ["CPU: Intel Core i3/i5", "RAM: 16GB DDR4", "SSD: 512GB NVMe"],
-  "Màn hình": ["Kích thước: 27 inch", "Độ phân giải: 2K QHD", "Tần số quét: 180Hz"],
-};
+import { specForm, readSpecForm, writeSpecForm } from "@catalog/productSpecForms.js";
+import "./product-form.css";
+
+async function readPhoto(file) {
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error("Không đọc được ảnh. Hãy chọn ảnh JPG, PNG hoặc WebP khác."); });
+  bitmap.close();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Không thể đọc tệp ảnh đã chọn."));
+    reader.readAsDataURL(file);
+  });
+}
 
 const PAGE_SIZE = 10;
 
@@ -39,7 +42,7 @@ function makeEmptyForm(defaultCategoryId = "") {
     inStock: 10,
     socket: "", brand: "", ramType: "", wattage: "", warranty: "",
     isActive: true,
-    specs: [],
+    specs: [], values: {}, drafts: {},
   };
 }
 
@@ -69,6 +72,17 @@ export function ManagerProductsPage() {
   const [newSpecText, setNewSpecText] = useState("");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const [photo, setPhoto] = useState(null);
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (!photo) { setPreview(""); return; }
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+  const categoryName = categories.find(c => c.id === form.categoryId)?.name || "";
+  const schema = specForm(categoryName);
 
   // Quick stock edit
   const [stockEdit, setStockEdit] = useState(null); // { id, name, inStock }
@@ -136,9 +150,7 @@ export function ManagerProductsPage() {
   function openCreateModal() {
     const firstCat = categories[0];
     const base = makeEmptyForm(firstCat?.id || "");
-    if (firstCat && SPEC_TEMPLATES[firstCat.name]) {
-      base.specs = [...SPEC_TEMPLATES[firstCat.name]];
-    }
+    setPhoto(null);
     setForm(base);
     setFormError("");
     setNewSpecText("");
@@ -146,6 +158,8 @@ export function ManagerProductsPage() {
   }
 
   function openEditModal(p) {
+    const initial = readSpecForm(specForm(p.category).fields, p);
+    setPhoto(null);
     setForm({
       id: p.id,
       categoryId: p.categoryId || categories.find((c) => c.name === p.category)?.id || categories[0]?.id || "",
@@ -162,7 +176,7 @@ export function ManagerProductsPage() {
       socket: p.socket || "",
       brand: p.brand || "", ramType: p.ramType || "", wattage: p.wattage ?? "", warranty: p.warranty || "",
       isActive: p.isActive !== false,
-      specs: Array.isArray(p.specs) && p.specs.length ? [...p.specs] : [],
+      specs: initial.extra, values: initial.values, drafts: {}, originalCategoryId: p.categoryId,
     });
     setFormError("");
     setNewSpecText("");
@@ -170,6 +184,8 @@ export function ManagerProductsPage() {
   }
 
   function closeModal() {
+    if (submitting) return;
+    setPhoto(null);
     setModalMode(null);
     if (productId) {
       navigate("/manager/products", { replace: true });
@@ -177,13 +193,12 @@ export function ManagerProductsPage() {
   }
 
   function handleCategoryChangeInForm(newCatId) {
-    const cat = categories.find((c) => c.id === newCatId);
-    const tpl = cat ? SPEC_TEMPLATES[cat.name] : null;
-    setForm((prev) => ({
-      ...prev,
-      categoryId: newCatId,
-      specs: modalMode === "create" && tpl ? [...tpl] : prev.specs,
-    }));
+    setForm(prev => {
+      const drafts = {...prev.drafts, [prev.categoryId]: { values: prev.values, extra: prev.specs }};
+      const next = drafts[newCatId] || {values:{}, extra:[]};
+      return {...prev, drafts, categoryId:newCatId, values:next.values, specs:next.extra};
+    });
+    setNewSpecText("");
   }
 
   function addCustomSpec() {
@@ -225,12 +240,22 @@ export function ManagerProductsPage() {
     }
     setSubmitting(true);
     try {
+      const extra = newSpecText.trim() ? [...form.specs,newSpecText.trim()] : form.specs;
+      const details = writeSpecForm(schema.fields, form.values, extra);
+      if (details.specs.length > 30 || details.specs.some(line => line.length > 200)) {
+        throw new Error("Mỗi sản phẩm có tối đa 30 thông số, mỗi dòng tối đa 200 ký tự.");
+      }
+      if (form.originalCategoryId === form.categoryId) {
+        for (const key of ["socket", "ramType", "wattage"]) {
+          if (!schema.fields.some(field => field.key === key)) details[key] = key === "wattage" ? Number(form[key]) || 0 : form[key];
+        }
+      }
       const payload = {
         id: form.id.trim().toLowerCase(),
         categoryId: form.categoryId,
-        type: form.type.trim() || "Linh kiện",
+        type: schema.type,
         name: form.name.trim(),
-        image: form.image.trim() || "/images/catalog-placeholder.svg",
+        image: photo ? await readPhoto(photo) : form.image,
         price: Number(form.price) || 0,
         oldPrice: Number(form.oldPrice) || 0,
         badge: form.badge.trim() || null,
@@ -238,10 +263,9 @@ export function ManagerProductsPage() {
         reviews: Number(form.reviews) || 0,
         description: form.description.trim() || form.name.trim(),
         inStock: Math.max(0, Number(form.inStock) || 0),
-        socket: form.socket.trim() || null,
-        brand: form.brand.trim(), ramType: form.ramType.trim(), wattage: Number(form.wattage) || 0, warranty: form.warranty.trim(),
+        ...details,
+        brand: form.brand.trim(), warranty: form.warranty.trim(),
         isActive: Boolean(form.isActive),
-        specs: form.specs.map((s) => s.trim()).filter(Boolean),
       };
       if (modalMode === "create") {
         await createManagerProduct(payload);
@@ -600,7 +624,7 @@ export function ManagerProductsPage() {
       {/* Create / Edit Product Modal with Dynamic JSONB Specs */}
       {modalMode && (
         <div className="stf-modal-backdrop" onClick={closeModal}>
-          <div className="stf-modal" style={{ maxWidth: 720, maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Thông tin sản phẩm" className="stf-modal product-editor" style={{ maxWidth: 720, maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="stf-modal-head">
               <h3>{modalMode === "create" ? "Thêm sản phẩm mới" : `Chỉnh sửa sản phẩm (${form.id})`}</h3>
               <button type="button" className="stf-btn-ghost" onClick={closeModal}>✕</button>
@@ -674,30 +698,25 @@ export function ManagerProductsPage() {
                     required
                   />
                 </label>
-                {[["brand","Thương hiệu",100],["ramType","Chuẩn RAM",40],["warranty","Bảo hành",150]].map(([key,label,maxLength]) =>
+                {[["brand","Thương hiệu",100],["warranty","Bảo hành",150]].map(([key,label,maxLength]) =>
                   <label key={key}>{label}<input className="stf-input" maxLength={maxLength} value={form[key]}
                     onChange={event => setForm(current => ({ ...current, [key]: event.target.value }))} /></label>)}
-                <label>Công suất (W)<input type="number" className="stf-input" min="1" max="10000" value={form.wattage}
-                  onChange={event => setForm(current => ({ ...current, wattage: event.target.value }))} /></label>
-                <label style={{ display: "grid", gap: 5, fontSize: 13, fontWeight: 600 }}>
-                  Socket / Chuẩn tương thích
-                  <input
-                    className="stf-input"
-                    value={form.socket}
-                    onChange={(e) => setForm((p) => ({ ...p, socket: e.target.value }))}
-                    placeholder="LGA1700 / AM5 / DDR5..."
-                  />
-                </label>
               </div>
 
-              <label style={{ display: "grid", gap: 5, fontSize: 13, fontWeight: 600 }}>
-                URL Ảnh đại diện
-                <input
-                  className="stf-input"
-                  value={form.image}
-                  onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))}
-                />
-              </label>
+              <section className="product-cover">
+                <img src={preview || form.image} alt="Xem trước ảnh đại diện" />
+                <label>Ảnh đại diện
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024 || file.size === 0) {
+                      setFormError("Chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB."); event.target.value=""; setPhoto(null); return;
+                    }
+                    setFormError(""); setPhoto(file);
+                  }} />
+                  <small>JPG, PNG hoặc WebP · tối đa 5 MB</small>
+                </label>
+              </section>
 
               <label style={{ display: "grid", gap: 5, fontSize: 13, fontWeight: 600 }}>
                 Mô tả sản phẩm
@@ -712,8 +731,23 @@ export function ManagerProductsPage() {
               {/* Dynamic JSONB Specifications Editor */}
               <div style={{ padding: 14, borderRadius: 10, background: "#F9FAFB", border: "1px solid #E5E7EB" }}>
                 <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 8 }}>
-                  Thông số kỹ thuật (JSONB Specs — tự gợi ý theo danh mục)
+                  Thông số kỹ thuật · {categoryName}
                 </div>
+                <div className="product-spec-grid">
+                  {schema.fields.map(field => <label key={field.label}>
+                    {field.label}
+                    <input className="stf-input" type={field.numeric ? "number" : "text"} min={field.numeric ? 1 : undefined}
+                      max={field.numeric ? 10000 : undefined} maxLength={field.key ? 40 : 180}
+                      list={field.suggestions ? `choices-${field.key}` : undefined}
+                      placeholder={field.hint || field.suggestions?.[0] || ""}
+                      value={form.values[field.label] || ""} onChange={e => {
+                        const value = e.target.value;
+                        setForm(prev => ({...prev,values:{...prev.values,[field.label]:value}}));
+                      }}/>
+                    {field.suggestions && <datalist id={`choices-${field.key}`}>{field.suggestions.map(value => <option key={value} value={value}/>)}</datalist>}
+                  </label>)}
+                </div>
+                <strong>Thông số bổ sung</strong>
                 <div style={{ display: "grid", gap: 8 }}>
                   {form.specs.map((spec, idx) => (
                     <div key={idx} style={{ display: "flex", gap: 8 }}>
