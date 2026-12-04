@@ -16,9 +16,17 @@ using NovaPc.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment() && builder.Configuration["LocalChat:Endpoint"] is null)
     builder.Configuration["LocalChat:Endpoint"] = "http://127.0.0.1:8186/v1/chat/completions";
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "Missing ConnectionStrings:DefaultConnection. Set ConnectionStrings__DefaultConnection before starting the API.");
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString)
+    && builder.Configuration["DATABASE_URL"] is { Length: > 0 } neonDatabaseUrl)
+{
+    connectionString = NeonConnectionString.FromDatabaseUrl(neonDatabaseUrl);
+}
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Missing database configuration. Set ConnectionStrings__DefaultConnection or DATABASE_URL before starting the API.");
+}
 var jwtSecret = builder.Configuration["Jwt:Secret"];
 if (string.IsNullOrWhiteSpace(jwtSecret) || Encoding.UTF8.GetByteCount(jwtSecret) < 32)
 {

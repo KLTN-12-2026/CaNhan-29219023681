@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@neon/config": "^1.14.17"
+  },
+  "scripts": {
+    "build": "npm --prefix FRONTEND run build && dotnet build BACKEND/NovaPc.Api.csproj --no-restore --nologo"
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: pcstore-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: PROJECT
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: Jwt__Secret
+        sync: false
+      - key: Cors__AllowedOrigins__0
+        sync: false

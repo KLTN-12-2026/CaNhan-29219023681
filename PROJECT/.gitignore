@@ -18,3 +18,5 @@ BACKEND/backups/
 
 DATABASE/uploads/
 AISERVICE/.models/
+.neon
+node_modules/
