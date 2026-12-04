@@ -238,7 +238,7 @@ export function ProductPage() {
                       ›
                     </button>
                     <span className="p4-gallery-counter">
-                      {activeImageIdx + 1} / {Math.min(gallery.length, 5)}
+                      {activeImageIdx + 1} / {gallery.length}
                     </span>
                   </>
                 )}
@@ -246,6 +246,10 @@ export function ProductPage() {
                 <img
                   src={gallery[activeImageIdx] || product.image}
                   alt={product.name}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = "/images/catalog-placeholder.svg";
+                  }}
                 />
               </div>
 

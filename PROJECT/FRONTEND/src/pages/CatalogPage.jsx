@@ -4,7 +4,9 @@ import { products } from "@catalog/products.js";
 import { ProductCard } from "../components/ProductCard.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import { formatPrice, readStorage, writeStorage } from "../utils/format.js";
-import { fetchProducts, isApiConfigured } from "../services/api.js";
+import { useDialogFocus } from "../components/useDialogFocus.js";
+import { request } from "../services/http.js";
+import { fetchProduct, fetchCategories, fetchProducts, isApiConfigured } from "../services/api.js";
 
 import { productFacets, searchText, catalogMatches } from "../utils/catalogFilters.js";
 import "./compare-page.css";
@@ -88,30 +90,47 @@ export function CatalogPage() {
   const [sort, setSort] = useState(query.get("sort") || "newest");
   const [page, setPage] = useState(1);
   const [catalog, setCatalog] = useState(() => isApiConfigured() ? [] : products.map(normalizeProduct));
+  const remotePage = isApiConfigured() && !routeCategory && !appliedKeyword;
+  const [metadata, setMetadata] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [categoryNames, setCategoryNames] = useState([]);
+  const [savedProducts, setSavedProducts] = useState([]);
+  const brandQuery = JSON.stringify(selections["Hãng sản xuất"] || []);
+  const listingQuery = remotePage ? (() => {
+    const params = new URLSearchParams({ browse: "true", page: String(page), pageSize: "12", sort });
+    if (minPrice > 0) params.set("minPrice", String(minPrice));
+    if (Number.isFinite(maxPrice)) params.set("maxPrice", String(maxPrice));
+    for (const brand of JSON.parse(brandQuery)) params.append("brands", brand);
+    return params.toString();
+  })() : "";
+  useEffect(() => {
+    if (!isApiConfigured()) return;
+    let active = true;
+    fetchCategories().then(rows => { if (active) setCategoryNames(rows.map(r => r.name === "Vỏ Case" ? "Case" : r.name)); }).catch(() => {});
+    return () => { active = false; };
+  }, [attempt]);
   const [catalogLoading, setCatalogLoading] = useState(isApiConfigured);
   const [catalogError, setCatalogError] = useState("");
   const [compareIds, setCompareIds] = useState(readCompareIds);
   const [toast, setToast] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawer = useDialogFocus(drawerOpen, () => setDrawerOpen(false));
   const [minPriceDraft, setMinPriceDraft] = useState("");
   const [maxPriceDraft, setMaxPriceDraft] = useState("");
   const [openGroups, setOpenGroups] = useState({ price: true });
 
   useEffect(() => {
-    if (catalogLoading || catalogError) return;
-    const selected = compareIds
-      .map((id) => catalog.find((product) => product.id === id))
-      .filter(Boolean);
-    const firstGroup = comparisonGroup(selected[0]);
-    const validIds = selected
-      .filter((product) => comparisonGroup(product) === firstGroup)
-      .slice(0, 4)
-      .map((product) => product.id);
-    if (validIds.join(",") !== compareIds.join(",")) {
-      writeStorage("nova-compare-ids", validIds);
-      setCompareIds(validIds);
-    }
-  }, [catalog, catalogLoading, catalogError, compareIds]);
+    if (!isApiConfigured() || !compareIds.length) return;
+    let active = true;
+    Promise.all(compareIds.map(id => fetchProduct(id).catch(() => null))).then(items => {
+      if (active) setSavedProducts(items.filter(Boolean).map(normalizeProduct));
+    });
+    return () => { active = false; };
+  }, [compareIds]);
+
+  function comparedItem(id) {
+    return catalog.find(p => p.id === id) || savedProducts.find(p => p.id === id);
+  }
 
   function toggleAccordion(key) {
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -151,12 +170,16 @@ export function CatalogPage() {
   }, [routeCategory]);
 
   useEffect(() => {
-    const q = new URLSearchParams(location.search).get("q") || "";
+    const params = new URLSearchParams(location.search);
+    const limit = Number(params.get("maxPrice"));
+    setMaxPrice(limit > 0 ? Math.min(limit, MAX_PRICE) : MAX_PRICE);
+    setMaxPriceDraft(limit > 0 ? String(Math.min(limit, MAX_PRICE)) : "");
+    const q = params.get("q") || "";
     setKeyword(q);
     setAppliedKeyword(q);
     setSelections({});
     setPage(1);
-  }, [location.search]);
+  }, [location.search, routeCategory]);
 
   useEffect(() => {
     if (!isApiConfigured()) {
@@ -168,9 +191,12 @@ export function CatalogPage() {
     let active = true;
     setCatalogLoading(true);
     setCatalogError("");
-    fetchProducts()
+    const category = routeCategory;
+    const load = listingQuery ? request("/products?" + listingQuery) : fetchProducts({ category, search: appliedKeyword });
+    load
       .then((result) => {
         if (active) {
+          setMetadata(listingQuery ? result : null);
           setCatalog(result.items.map((item) => {
             const fallback = products.find((product) => product.id === item.id) || {};
             return normalizeProduct({ ...fallback, ...item });
@@ -187,7 +213,7 @@ export function CatalogPage() {
         if (active) setCatalogLoading(false);
       });
     return () => { active = false; };
-  }, []);
+  }, [attempt, routeCategory, appliedKeyword, listingQuery]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -215,7 +241,7 @@ export function CatalogPage() {
           return current;
         }
         const selectedProduct = current
-          .map((id) => catalog.find((item) => item.id === id))
+          .map(comparedItem)
           .find(Boolean);
         if (selectedProduct && product && comparisonGroup(product) !== comparisonGroup(selectedProduct)) {
           setToast(`Chỉ có thể so sánh cùng loại: ${comparisonGroupLabel(comparisonGroup(selectedProduct))}.`);
@@ -258,11 +284,11 @@ export function CatalogPage() {
     return type ? product.type === type : product.category === selectedCategorySlug;
   }), [catalog, selectedCategorySlug]);
 
-  const categories = useMemo(() => [...new Set(catalog.map(product => {
+  const categories = useMemo(() => [...new Set([...categoryNames, ...catalog.map(product => {
     if (product.type === "Case") return "Case";
     if (product.type === "HDD") return "HDD";
     return product.category;
-  }))].filter(Boolean).sort((a, b) => a.localeCompare(b, "vi")), [catalog]);
+  })])].filter(Boolean).sort((a, b) => a.localeCompare(b, "vi")), [catalog, categoryNames]);
 
   const rows = useMemo(() => {
     const terms = searchText(appliedKeyword).split(/\s+/).filter(Boolean);
@@ -272,7 +298,7 @@ export function CatalogPage() {
     }));
   }, [scoped, appliedKeyword]);
 
-  const { filters, results } = useMemo(() => {
+  const { filters: localFilters, results } = useMemo(() => {
     const singleType = new Set(rows.map(row => row.product.type)).size === 1;
     const labels = [...new Set(rows.flatMap(row => Object.keys(row.facets)))].filter(label =>
       label === "Hãng sản xuất" || singleType);
@@ -301,6 +327,8 @@ export function CatalogPage() {
     return { filters, results };
   }, [rows, selections, minPrice, maxPrice, sort]);
 
+  const filters = remotePage ? [{ label: "Hãng sản xuất", options: (metadata?.facets?.brandCounts || []).map(b => [b.value, b.count]) }] : localFilters;
+  const resultCount = remotePage ? (metadata?.total || 0) : results.length;
   const activeChips = Object.entries(selections).flatMap(([label, values]) => values.map(value => ({
     key: label + value, label: label + " · " + value, onRemove: () => toggleOption(label, value),
   })));
@@ -318,19 +346,20 @@ export function CatalogPage() {
   }
 
   const pageSize = 12;
-  const totalPages = Math.max(1, Math.ceil(results.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(resultCount / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const paginatedResults = results.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const paginatedResults = remotePage ? catalog : results.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const comparedProducts = compareIds
-    .map((id) => catalog.find((p) => p.id === id))
+    .map(comparedItem)
     .filter(Boolean);
 
   const pageHeading = appliedKeyword
     ? `Kết quả tìm kiếm: "${appliedKeyword}"`
     : selectedCategorySlug || "Tất cả sản phẩm & Linh kiện PC";
 
-  const priceCeiling = Math.max(0, ...scoped.map(product => product.price));
+  const prices = remotePage ? metadata?.facets?.pricePoints || [] : scoped.map(product => product.price);
+  const priceCeiling = prices.reduce((highest, price) => Math.max(highest, price), 0);
   const thresholds = priceCeiling <= 5000000 ? [0.5, 1, 2] : priceCeiling <= 15000000 ? [1, 3, 5] : [5, 15, 30];
   const bounds = [0, ...thresholds.map(millions => millions * 1000000), MAX_PRICE];
   const shortPrice = value => (value / 1000000).toLocaleString("vi") + " triệu";
@@ -340,7 +369,7 @@ export function CatalogPage() {
     const label = min === 0 ? "Dưới " + shortPrice(end) :
       end === MAX_PRICE ? "Từ " + shortPrice(min) : shortPrice(min) + " – dưới " + shortPrice(end);
     return { min, max, label };
-  }).filter(range => scoped.some(product => product.price >= range.min && product.price <= range.max));
+  }).filter(range => prices.some(price => price >= range.min && price <= range.max));
   const quickFilter = filters.find(filter => filter.label !== "Hãng sản xuất") || filters[0];
 
   const filterSidebarContent = (
@@ -479,7 +508,7 @@ export function CatalogPage() {
             <div className="p5-header-title">
               <span className="p1-title-bar" />
               <h1>{pageHeading}</h1>
-              <span className="p5-header-count">({results.length} sản phẩm)</span>
+              <span className="p5-header-count">({resultCount} sản phẩm)</span>
             </div>
 
             <form className="p5-inline-search" onSubmit={handleSearchSubmit}>
@@ -579,18 +608,18 @@ export function CatalogPage() {
                 </div>
               </div>
               <small className="p5-sort-total">
-                Hiển thị {paginatedResults.length} / {results.length}
+                Hiển thị {paginatedResults.length} / {resultCount}
               </small>
             </div>
 
             {catalogError && (
               <div className="api-notice" role="status" style={{ marginBottom: "12px" }}>
-                {catalogError} <button type="button" onClick={() => window.location.reload()}>Thử lại</button>
+                {catalogError} <button type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>
               </div>
             )}
 
             {/* Product Grid (4 cols Desktop, 3 Tablet, 2 Mobile) */}
-            {catalogLoading ? (
+            {catalogError ? null : catalogLoading ? (
               <div className="p5-empty-state" role="status">
                 <strong>Đang tải danh sách sản phẩm…</strong>
               </div>
@@ -600,7 +629,7 @@ export function CatalogPage() {
                   {paginatedResults.map((product) => {
                     const isCompared = compareIds.includes(product.id);
                     const selectedProduct = compareIds
-                      .map((id) => catalog.find((item) => item.id === id))
+                      .map(comparedItem)
                       .find(Boolean);
                     const isIncompatible = !isCompared &&
                       selectedProduct &&
@@ -635,7 +664,7 @@ export function CatalogPage() {
                   >
                     ‹
                   </button>
-                  {Array.from({ length: totalPages }, (_, index) => index + 1).map((num) => (
+                  {Array.from({ length: totalPages }, (_, index) => index + 1).filter(num => num === 1 || num === totalPages || Math.abs(num - currentPage) <= 2).map((num) => (
                     <button
                       key={num}
                       type="button"
@@ -682,6 +711,7 @@ export function CatalogPage() {
       {/* Mobile Offcanvas Filter Drawer */}
       {drawerOpen && (
         <div
+          ref={drawer} tabIndex={-1} aria-label="Bộ lọc sản phẩm"
           className="p5-drawer-backdrop"
           role="dialog"
           aria-modal="true"
@@ -695,7 +725,7 @@ export function CatalogPage() {
                 className="p5-drawer-apply"
                 onClick={() => setDrawerOpen(false)}
               >
-                Xem {results.length} kết quả
+                Xem {resultCount} kết quả
               </button>
             </div>
           </div>
@@ -764,6 +794,7 @@ export function ComparePage() {
   const { addItem } = useCart();
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const [allCatalog, setAllCatalog] = useState(() => isApiConfigured() ? [] : products.map(normalizeProduct));
+  const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState("");
   const [loadingCatalog, setLoadingCatalog] = useState(isApiConfigured());
   const [addSearch, setAddSearch] = useState("");
@@ -788,6 +819,7 @@ export function ComparePage() {
       return undefined;
     }
     let active = true;
+    setLoadError("");
     setLoadingCatalog(true);
     fetchProducts({ pageSize: 500 })
       .then((res) => {
@@ -802,7 +834,7 @@ export function ComparePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   const comparedProducts = useMemo(() => {
     const matched = compareIds
@@ -878,26 +910,132 @@ export function ComparePage() {
     if (addItem(product)) navigate("/cart");
   }
 
+  function findWinnerIndices(scores, mode = "max") {
+    if (comparedProducts.length < 2) return new Set();
+    const valid = scores.filter((v) => typeof v === "number" && Number.isFinite(v));
+    if (valid.length < 2) return new Set();
+    const min = Math.min(...valid);
+    const max = Math.max(...valid);
+    if (min === max) return new Set();
+    const target = mode === "min" ? min : max;
+    const winners = new Set();
+    scores.forEach((v, idx) => {
+      if (v === target) winners.add(idx);
+    });
+    return winners;
+  }
+
+  const validPrices = comparedProducts.map((p) => Number(p.price) || 0).filter((v) => v > 0);
+  const minPrice = validPrices.length >= 2 ? Math.min(...validPrices) : 0;
+  const maxPrice = validPrices.length >= 2 ? Math.max(...validPrices) : 0;
+  const priceSpreadRatio = minPrice > 0 ? (maxPrice - minPrice) / minPrice : 0;
+  // <= 15% price difference -> same price tier (compare raw specs directly)
+  // > 15% price difference  -> different price tiers (highlight value-per-VND / P/P!)
+  const isSimilarPriceBand = comparedProducts.length >= 2 && priceSpreadRatio <= 0.15;
+
+  function findValueWinners(rawScores, mode = "max", scaleByPrice = true) {
+    if (comparedProducts.length < 2) return { winners: new Set(), rawLeaders: new Set() };
+    const rawLeaders = findWinnerIndices(rawScores, mode);
+    if (isSimilarPriceBand || !scaleByPrice) {
+      return { winners: rawLeaders, rawLeaders: new Set() };
+    }
+    // Performance-per-million-VNĐ (P/P): higher raw/price wins for "max"; for "min" (e.g. CL/TDP), lower raw*price wins
+    const ppScores = rawScores.map((val, idx) => {
+      const priceM = (Number(comparedProducts[idx]?.price) || 0) / 1_000_000;
+      if (typeof val !== "number" || !Number.isFinite(val) || priceM <= 0) return null;
+      return mode === "max" ? val / priceM : val * priceM;
+    });
+    const winners = findWinnerIndices(ppScores, mode);
+    // Keep rawLeaders only for products that didn't win P/P (so users see both "Đáng tiền nhất" & "Mạnh nhất")
+    const onlyRaw = new Set([...rawLeaders].filter((i) => !winners.has(i)));
+    return { winners, rawLeaders: onlyRaw };
+  }
+
+  function parseSpecMetric(text) {
+    if (!text || text === "—") return null;
+    const s = String(text);
+    const cl = s.match(/\bCL\s*(\d+)/i);
+    if (cl) return { kind: "cl", value: Number(cl[1]), mode: "min", badge: "Độ trễ thấp hơn", ppBadge: "Độ trễ / giá tốt nhất" };
+    const cores = s.match(/(\d+)\s*C\s*\/\s*(\d+)\s*T/i);
+    if (cores) return { kind: "cores", value: Number(cores[1]) + Number(cores[2]) * 0.5, mode: "max", badge: "Nhiều nhân/luồng hơn", ppBadge: "Nhân/luồng trên giá tốt nhất" };
+    const mbs = s.match(/(\d+(?:\.\d+)?)\s*MB\/s/i);
+    if (mbs) return { kind: "speed", value: Number(mbs[1]), mode: "max", badge: "Tốc độ nhanh hơn", ppBadge: "Tốc độ / giá tốt nhất" };
+    const ghz = s.match(/(\d+(?:\.\d+)?)\s*GHz/i);
+    if (ghz) return { kind: "clock", value: Number(ghz[1]) * 1000, mode: "max", badge: "Xung nhịp cao hơn", ppBadge: "Xung nhịp / giá tốt nhất" };
+    const mhz = s.match(/(\d+(?:\.\d+)?)\s*MHz/i);
+    if (mhz) return { kind: "clock", value: Number(mhz[1]), mode: "max", badge: "Bus cao hơn", ppBadge: "Bus / giá tốt nhất" };
+    const tb = s.match(/(\d+(?:\.\d+)?)\s*TB/i);
+    if (tb) return { kind: "cap", value: Number(tb[1]) * 1024, mode: "max", badge: "Dung lượng lớn hơn", ppBadge: "Giá/GB tốt nhất" };
+    const gb = s.match(/(\d+(?:\.\d+)?)\s*GB/i);
+    if (gb) return { kind: "cap", value: Number(gb[1]), mode: "max", badge: "Dung lượng lớn hơn", ppBadge: "Giá/GB tốt nhất" };
+    const mm = s.match(/(\d+)\s*mm/i);
+    if (mm) return { kind: "size", value: Number(mm[1]), mode: "max", badge: "Hỗ trợ rộng hơn", ppBadge: "Không gian / giá tốt nhất" };
+    const watts = s.match(/(\d+)\s*W\b/i);
+    if (watts) {
+      const isTdp = /tdp/i.test(s) && !/max\s*tdp/i.test(s);
+      return {
+        kind: isTdp ? "tdp" : "power",
+        value: Number(watts[1]),
+        mode: isTdp ? "min" : "max",
+        badge: isTdp ? "Tiết kiệm điện hơn" : "Công suất cao hơn",
+        ppBadge: isTdp ? "Tiết kiệm điện / giá tốt" : "Giá/Watt tốt nhất",
+      };
+    }
+    return null;
+  }
+
+  function ramGenScore(ramType) {
+    const s = String(ramType || "").toUpperCase();
+    if (s.includes("DDR5") && !s.includes("DDR4")) return 5;
+    if (s.includes("DDR5") && s.includes("DDR4")) return 4.5;
+    if (s.includes("DDR4")) return 4;
+    if (s.includes("DDR3")) return 3;
+    return null;
+  }
+
+  const isHigherWattBetter = comparedProducts.some((p) => {
+    const c = `${p.category || ""} ${p.type || ""}`.toLowerCase();
+    return c.includes("nguồn") || c.includes("psu") || c.includes("tản nhiệt") || c.includes("cool");
+  });
+
   const generalRows = [
+    {
+      label: "Giá bán",
+      values: comparedProducts.map((p) => formatPrice(p.price)),
+      winners: findWinnerIndices(comparedProducts.map((p) => (p.price > 0 ? p.price : null)), "min"),
+      rawLeaders: new Set(),
+      winBadge: isSimilarPriceBand ? "Giá mềm hơn" : "Tiết kiệm chi phí nhất",
+    },
     {
       label: "Danh mục",
       values: comparedProducts.map((p) => p.category || "—"),
+      winners: new Set(),
+      rawLeaders: new Set(),
     },
     {
       label: "Thương hiệu / Hãng sản xuất",
       values: comparedProducts.map((p) => p.brand || "Chính hãng"),
+      winners: new Set(),
+      rawLeaders: new Set(),
     },
     {
       label: "Tình trạng tồn kho",
       values: comparedProducts.map((p) => (p.inStock > 0 ? `Còn hàng (${p.inStock})` : "Tạm hết hàng")),
+      winners: new Set(),
+      rawLeaders: new Set(),
     },
     {
       label: "Đánh giá",
       values: comparedProducts.map((p) => (p.rating ? `${p.rating} ★ (${p.reviews || 0} đánh giá)` : "—")),
+      winners: findWinnerIndices(comparedProducts.map((p) => (p.rating ? Number(p.rating) : null)), "max"),
+      rawLeaders: new Set(),
+      winBadge: "Đánh giá cao nhất",
     },
     {
       label: "Bảo hành",
       values: comparedProducts.map((p) => p.warranty || "36 tháng chính hãng"),
+      winners: new Set(),
+      rawLeaders: new Set(),
     },
   ];
 
@@ -906,28 +1044,70 @@ export function ComparePage() {
     Math.max(0, ...comparedProducts.map((p) => (Array.isArray(p.specs) ? p.specs.length : 0))),
   );
 
+  const dynamicSpecRows = Array.from({ length: maxSpecCount }, (_, i) => {
+    const values = comparedProducts.map((p) => p.specs?.[i] || "—");
+    const metrics = values.map(parseSpecMetric);
+    const firstValid = metrics.find(Boolean);
+    const sameKind = firstValid && metrics.filter(Boolean).every((m) => m.kind === firstValid.kind);
+    const res = sameKind
+      ? findValueWinners(metrics.map((m) => (m ? m.value : null)), firstValid.mode, true)
+      : { winners: new Set(), rawLeaders: new Set() };
+    return {
+      label: `Thông số nổi bật #${i + 1}`,
+      values,
+      winners: res.winners,
+      rawLeaders: res.rawLeaders,
+      winBadge: sameKind ? (isSimilarPriceBand ? firstValid.badge : firstValid.ppBadge) : "",
+      rawBadge: sameKind ? firstValid.badge : "",
+    };
+  });
+
+  const ramEval = findValueWinners(comparedProducts.map((p) => ramGenScore(p.ramType)), "max", false);
+  const wattEval = findValueWinners(
+    comparedProducts.map((p) => (p.wattage ? Number(p.wattage) : null)),
+    isHigherWattBetter ? "max" : "min",
+    true,
+  );
+
   const technicalRows = [
     {
       label: "Socket",
       values: comparedProducts.map((p) => p.socket || "—"),
+      winners: new Set(),
+      rawLeaders: new Set(),
     },
     {
       label: "Chuẩn RAM hỗ trợ",
       values: comparedProducts.map((p) => p.ramType || "—"),
+      winners: ramEval.winners,
+      rawLeaders: ramEval.rawLeaders,
+      winBadge: "Thế hệ mới hơn",
     },
     {
       label: "Công suất / TDP",
       values: comparedProducts.map((p) => (p.wattage ? `${p.wattage}W` : p.tdp || "—")),
+      winners: wattEval.winners,
+      rawLeaders: wattEval.rawLeaders,
+      winBadge: isHigherWattBetter
+        ? (isSimilarPriceBand ? "Công suất cao hơn" : "Giá/Watt tốt nhất")
+        : (isSimilarPriceBand ? "Tiết kiệm điện hơn" : "Tối ưu điện/giá"),
+      rawBadge: isHigherWattBetter ? "Công suất cao nhất" : "TDP thấp nhất",
     },
-    ...Array.from({ length: maxSpecCount }, (_, i) => ({
-      label: `Thông số nổi bật #${i + 1}`,
-      values: comparedProducts.map((p) => p.specs?.[i] || "—"),
-    })),
+    ...dynamicSpecRows,
     {
       label: "Mô tả tóm tắt",
       values: comparedProducts.map((p) => p.description || "—"),
+      winners: new Set(),
+      rawLeaders: new Set(),
     },
   ].filter((row) => row.values.some((v) => v && v !== "—"));
+
+  // Count total winning advantages per product
+  const winCounts = comparedProducts.map((_, idx) =>
+    [...generalRows, ...technicalRows].reduce((acc, row) => acc + (row.winners?.has(idx) ? 1 : 0), 0),
+  );
+  const maxWinCount = winCounts.length >= 2 ? Math.max(...winCounts) : 0;
+  const hasTopLeader = maxWinCount > 0 && winCounts.filter((c) => c === maxWinCount).length < winCounts.length;
 
   function isDifferentRow(values) {
     return new Set(values).size > 1;
@@ -1036,7 +1216,7 @@ export function ComparePage() {
         </section>
       )}
 
-      {loadError && <p role="alert">{loadError} <button type="button" onClick={() => window.location.reload()}>Thử lại</button></p>}
+      {loadError && <p role="alert">{loadError} <button type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button></p>}
       {loadingCatalog && (
         <div className="compare-loading" role="status">
           <span className="compare-loading-spinner" />
@@ -1065,7 +1245,21 @@ export function ComparePage() {
             </small>
           </span>
         </label>
-        <span className="compare-sticky-note">{comparedProducts.length} / 4 sản phẩm đã chọn</span>
+        <span className="compare-sticky-note">
+          {comparedProducts.length >= 2 ? (
+            isSimilarPriceBand ? (
+              <span className="compare-mode-pill is-same-price">
+                ⚖ Ngang giá (chênh {Math.round(priceSpreadRatio * 100)}%) · So trực tiếp thông số mạnh hơn
+              </span>
+            ) : (
+              <span className="compare-mode-pill is-value-pp">
+                💎 Khác tầm giá (chênh {Math.round(priceSpreadRatio * 100)}%) · Đánh nổi bật hiệu năng/giá (P/P)
+              </span>
+            )
+          ) : (
+            `${comparedProducts.length} / 4 sản phẩm đã chọn`
+          )}
+        </span>
       </div>
 
       <div className="compare-table-container">
@@ -1077,8 +1271,16 @@ export function ComparePage() {
                 <span>{comparedProducts.length} sản phẩm</span>
                 <small>Đối chiếu trực tiếp cấu hình, linh kiện và mức giá tại PCSTORE.</small>
               </th>
-              {comparedProducts.map((product) => (
-                <th key={product.id} className="compare-product-cell">
+              {comparedProducts.map((product, colIdx) => {
+                const wins = winCounts[colIdx] || 0;
+                const isTopPick = hasTopLeader && wins === maxWinCount;
+                return (
+                <th key={product.id} className={`compare-product-cell ${isTopPick ? "is-top-pick" : ""}`}>
+                  {isTopPick && (
+                    <span className="compare-top-ribbon">
+                      {isSimilarPriceBand ? "🏆 Vượt trội cùng tầm giá" : "💎 Đáng tiền nhất (P/P)"}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="compare-remove-btn"
@@ -1096,11 +1298,17 @@ export function ComparePage() {
                   </Link>
                   <small className="compare-product-sku">{product.sku || product.id.toUpperCase()}</small>
                   <strong className="compare-product-price">{formatPrice(product.price)}</strong>
+                  {comparedProducts.length >= 2 && wins > 0 && (
+                    <span className="compare-win-summary">
+                      {isSimilarPriceBand ? `★ ${wins} ưu điểm vượt trội` : `💎 ${wins} chỉ số P/P vượt trội`}
+                    </span>
+                  )}
                   <button type="button" className="compare-buy-btn" onClick={() => buyNow(product)}>
                     Mua ngay
                   </button>
                 </th>
-              ))}
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -1112,9 +1320,26 @@ export function ComparePage() {
               return (
                 <tr key={row.label} className={onlyDifferences && diff ? "is-diff-row" : ""}>
                   <th>{row.label}</th>
-                  {row.values.map((val, idx) => (
-                    <td key={`${row.label}-${idx}`}>{val}</td>
-                  ))}
+                  {row.values.map((val, idx) => {
+                    const isWinner = row.winners?.has(idx);
+                    const isRawLeader = !isWinner && row.rawLeaders?.has(idx);
+                    return (
+                      <td
+                        key={`${row.label}-${idx}`}
+                        className={isWinner ? "is-winner-cell" : isRawLeader ? "is-raw-leader-cell" : ""}
+                      >
+                        <span>{val}</span>
+                        {isWinner && row.winBadge && (
+                          <span className="compare-win-badge">
+                            {isSimilarPriceBand ? "★" : "💎"} {row.winBadge}
+                          </span>
+                        )}
+                        {isRawLeader && row.rawBadge && (
+                          <span className="compare-raw-badge">▲ {row.rawBadge}</span>
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}
@@ -1127,9 +1352,26 @@ export function ComparePage() {
               return (
                 <tr key={row.label} className={onlyDifferences && diff ? "is-diff-row" : ""}>
                   <th>{row.label}</th>
-                  {row.values.map((val, idx) => (
-                    <td key={`${row.label}-${idx}`}>{val}</td>
-                  ))}
+                  {row.values.map((val, idx) => {
+                    const isWinner = row.winners?.has(idx);
+                    const isRawLeader = !isWinner && row.rawLeaders?.has(idx);
+                    return (
+                      <td
+                        key={`${row.label}-${idx}`}
+                        className={isWinner ? "is-winner-cell" : isRawLeader ? "is-raw-leader-cell" : ""}
+                      >
+                        <span>{val}</span>
+                        {isWinner && row.winBadge && (
+                          <span className="compare-win-badge">
+                            {isSimilarPriceBand ? "★" : "💎"} {row.winBadge}
+                          </span>
+                        )}
+                        {isRawLeader && row.rawBadge && (
+                          <span className="compare-raw-badge">▲ {row.rawBadge}</span>
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}

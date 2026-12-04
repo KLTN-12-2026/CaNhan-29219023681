@@ -6,9 +6,42 @@ import {
   fetchSystemMetricsAndLogs,
   runSystemMaintenanceClean,
   saveSystemAlertConfig,
+  shippingQuote,
   triggerSystemBackup,
 } from "../../services/api.js";
 import "./admin-system.css";
+
+const providers = [
+  { key: "ghn", name: "Giao Hàng Nhanh", setup: "Lấy token trong Developer Portal và Shop ID của địa điểm gửi hàng ở cùng môi trường.", url: "https://developer.ghn.vn/vi/docs/token/get-token" },
+  { key: "vietqr", name: "Chuyển khoản VietQR" },
+];
+
+function ProviderStatus() {
+  const [attempt, retry] = useState(0);
+  const [config, setConfig] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    setConfig(null);
+    setError("");
+    shippingQuote("showroom", controller.signal).then(result => {
+      if (!controller.signal.aborted) setConfig(result);
+    }).catch(err => {
+      if (!controller.signal.aborted) setError(err.message);
+    });
+    return () => controller.abort();
+  }, [attempt]);
+
+  return <section className="stf-card uc15-panel">
+    <h3>Thanh toán và giao hàng tại bước đặt đơn</h3>
+    {error ? <p role="alert">{error}</p> : !config && <p role="status">Đang đọc cấu hình…</p>}
+    {providers.map(({ key, name, setup, url }) => <div key={key}>
+      <h4>{name}{config && (config[key] ? " · Đã bật tại checkout" : " · Chưa bật tại checkout")}</h4>
+      {setup && <p>{setup} <a href={url} target="_blank" rel="noreferrer">Hướng dẫn của {name}</a></p>}
+    </div>)}
+    <button className="stf-btn-ghost" type="button" disabled={!config && !error} onClick={() => retry(n => n + 1)}>Kiểm tra lại cấu hình</button>
+  </section>;
+}
 
 function formatBytes(bytes) {
   const b = Number(bytes) || 0;
@@ -241,7 +274,7 @@ export function AdminSystemPage() {
         </div>
       )}
 
-      {/* 3 Main Tabs */}
+
       <div className="uc15-tabs" role="tablist">
         <button type="button" className={activeTab === "metrics" ? "is-active" : ""} onClick={() => setActiveTab("metrics")}>
           1. Hiệu năng Máy chủ &amp; Nhật ký Hệ thống
@@ -252,7 +285,10 @@ export function AdminSystemPage() {
         <button type="button" className={activeTab === "maintenance" ? "is-active" : ""} onClick={() => setActiveTab("maintenance")}>
           3. Bảo trì, Sao lưu &amp; Khôi phục (PostgreSQL)
         </button>
+        <button type="button" className={activeTab === "providers" ? "is-active" : ""} onClick={() => setActiveTab("providers")}>Thanh toán &amp; giao hàng</button>
       </div>
+
+      {activeTab === "providers" && <ProviderStatus />}
 
       {/* ================= TAB 1: METRICS & LOGS ================= */}
       {activeTab === "metrics" && (
@@ -516,7 +552,7 @@ export function AdminSystemPage() {
             <div className="uc15-panel-head">
               <div>
                 <h3>A. Sao lưu &amp; Khôi phục Dữ liệu PostgreSQL (Backup &amp; Restore)</h3>
-                <p>Tạo bản sao lưu .dump. Khôi phục dữ liệu qua công cụ PostgreSQL.</p>
+                <p>Bản ZIP gồm database.dump và ảnh sản phẩm đã tải lên. Khi khôi phục, dùng pg_restore cho database.dump rồi chép uploads/products vào thư mục ảnh của máy chủ. Bản .dump cũ chỉ chứa cơ sở dữ liệu.</p>
               </div>
               <div className="uc15-backup-actions">
                 <button type="button" className="stf-btn-primary" disabled={busy} onClick={handleManualBackup}>

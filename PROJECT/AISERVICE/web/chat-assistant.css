@@ -44,7 +44,7 @@
   width: 440px;
   height: 85vh;
   max-height: 760px;
-  z-index: 50;
+  z-index: 1000;
   background: #f4f6f8;
   border-radius: 12px;
   border: 1px solid #e5e7eb;
@@ -405,6 +405,7 @@
 }
 
 .uc7-analysis-box {
+  white-space: pre-line;
   margin-top: 10px;
   padding: 9px 10px;
   border-radius: 8px;
@@ -561,4 +562,175 @@
     border-radius: 0;
     border: 0;
   }
+}
+
+/* ==========================================================================
+   AI Sales Agent — Streaming Tool Status, Rich Product Cards & Order Card
+   ========================================================================== */
+.uc7-tool-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.uc7-tool-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d70018;
+  animation: uc7Pulse 1s infinite ease-in-out;
+}
+
+@keyframes uc7Pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.uc7-product-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.uc7-product-card {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  align-items: center;
+}
+
+.uc7-pcard-thumb {
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid #eef0f3;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+
+.uc7-pcard-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.uc7-pcard-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.uc7-pcard-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1a1a1a;
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.3;
+}
+
+.uc7-pcard-name:hover {
+  color: #d70018;
+}
+
+.uc7-pcard-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.uc7-pcard-price {
+  color: #d70018;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.uc7-pcard-stock {
+  font-size: 11px;
+  font-weight: 600;
+  color: #059669;
+  background: #ecfdf5;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.uc7-pcard-add {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #d70018;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.uc7-pcard-add:hover {
+  background: #b80014;
+}
+
+.uc7-order-card {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  display: grid;
+  gap: 8px;
+}
+
+.uc7-order-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.uc7-order-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #d70018;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.uc7-order-meta {
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+  color: #374151;
+}
+
+.uc7-order-link {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #d70018;
+  text-decoration: none;
+}
+
+.uc7-order-link:hover {
+  text-decoration: underline;
 }

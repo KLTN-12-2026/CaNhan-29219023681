@@ -4,7 +4,7 @@ import { useCart } from "../context/CartContext.jsx";
 import { formatPrice } from "../utils/format.js";
 
 export function CartPage() {
-  const { items, updateQuantity, removeItem } = useCart();
+  const { items, discount = 0, updateQuantity, removeItem } = useCart();
   const navigate = useNavigate();
 
   const [excludedIds, setExcludedIds] = useState([]);
@@ -278,7 +278,9 @@ export function CartPage() {
                   </div>
                   <div className="p7-summary-line">
                     <span>Giảm giá</span>
-                    <strong className="is-green">0đ</strong>
+                    <strong className="is-green">
+                      {discount > 0 ? `-${formatPrice(discount)}` : "0đ"}
+                    </strong>
                   </div>
                   <div className="p7-summary-line">
                     <span>Phí vận chuyển</span>

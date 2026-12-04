@@ -244,7 +244,7 @@ export function CustomerOrdersPage() {
           </aside>
 
           {/* Main Right Column */}
-          <main className="uc6-main">
+          <section className="uc6-main" aria-label="Danh sách đơn hàng">
             <div className="uc6-head-bar">
               <h1>Lịch sử đơn hàng</h1>
               <span className="uc6-total-pill">{totalCount} đơn hàng</span>
@@ -447,7 +447,7 @@ export function CustomerOrdersPage() {
                 )}
               </>
             )}
-          </main>
+          </section>
         </div>
       </div>
 

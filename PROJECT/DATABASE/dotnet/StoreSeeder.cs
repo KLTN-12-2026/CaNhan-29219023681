@@ -21,6 +21,8 @@ public static class StoreSeeder
         {
             await db.Database.ExecuteSqlRawAsync(
                 """
+                UPDATE user_sessions SET refresh_token = 's256:' || upper(encode(sha256(convert_to(refresh_token, 'UTF8')), 'hex'))
+                WHERE length(refresh_token) = 64 AND refresh_token ~ '^[0-9A-Fa-f]+$';
                 ALTER TABLE orders DROP CONSTRAINT IF EXISTS chk_orders_status;
                 ALTER TABLE orders ADD CONSTRAINT chk_orders_status CHECK (
                     lower(status) IN ('pending', 'confirmed', 'processing', 'shipping', 'delivered', 'cancelled', 'returned', 'return_processing', 'returnprocessing')
@@ -119,6 +121,9 @@ public static class StoreSeeder
             "PC Đồ họa - Workstation",
             "PC văn phòng",
             "Laptop",
+            "Mini PC",
+            "Chuột",
+            "Bàn phím",
             "Linh kiện PC",
             "CPU",
             "Mainboard",
@@ -421,7 +426,7 @@ public static class StoreSeeder
                 UpdatedAt = now.AddHours(-2),
             };
             order3.Items.Add(new OrderItem { Id = Guid.NewGuid(), ProductId = sampleProducts[3].Id, Quantity = 2, UnitPrice = sampleProducts[3].Price });
-            order3.Payments.Add(new PaymentTransaction { Id = Guid.NewGuid(), PaymentMethod = "VNPAY", Amount = order3.FinalAmount, Status = "success", PaidAt = now.AddHours(-3) });
+            order3.Payments.Add(new PaymentTransaction { Id = Guid.NewGuid(), PaymentMethod = "vietqr", Amount = order3.FinalAmount, Status = "success", PaidAt = now.AddHours(-3) });
 
             var order4 = new Order
             {
@@ -527,7 +532,7 @@ public static class StoreSeeder
                     new AiPromptConfig
                     {
                         Id = Guid.NewGuid(),
-                        ModelName = "gemini-2.5-flash",
+                        ModelName = "gemini-3.5-flash-lite",
                         ScenarioType = "gaming",
                         SystemPrompt = "Bạn là chuyên gia tư vấn PC Gaming của PCSTORE.VN. Ưu tiên phân bổ 35-40% ngân sách cho VGA, đảm bảo không nghẽn cổ chai CPU/GPU, chỉ đề xuất linh kiện còn tồn kho và đạt chuẩn 4-Layer Compatibility Engine.",
                         Temperature = 0.25m,
@@ -539,7 +544,7 @@ public static class StoreSeeder
                     new AiPromptConfig
                     {
                         Id = Guid.NewGuid(),
-                        ModelName = "gemini-2.5-flash",
+                        ModelName = "gemini-3.5-flash-lite",
                         ScenarioType = "graphics",
                         SystemPrompt = "Bạn là kỹ sư Workstation & Đồ họa 3D của PCSTORE.VN. Ưu tiên CPU đa nhân, RAM tối thiểu 32GB Dual-Channel và VGA NVIDIA có VRAM lớn cho Blender, Premiere, After Effects.",
                         Temperature = 0.20m,
@@ -551,7 +556,7 @@ public static class StoreSeeder
                     new AiPromptConfig
                     {
                         Id = Guid.NewGuid(),
-                        ModelName = "gemini-2.5-flash",
+                        ModelName = "gemini-3.5-flash-lite",
                         ScenarioType = "office",
                         SystemPrompt = "Bạn là tư vấn viên PC Văn phòng & Học tập của PCSTORE.VN. Ưu tiên sự ổn định, tiết kiệm điện, SSD NVMe tốc độ cao và khả năng nâng cấp dễ dàng.",
                         Temperature = 0.30m,

@@ -8,7 +8,16 @@ import { fetchProducts, isApiConfigured, requestBuildSuggestion } from "@store/s
 import { evaluate4LayerCompatibility } from "./compatibility4Layer.js";
 import "./ai-builder.css";
 
-const budgets = [20000000, 30000000, 45000000, 60000000];
+const budgets = [20000000, 30000000, 45000000, 60000000, 100000000];
+const MIN_BUDGET = 5000000;
+const MAX_BUDGET = 1000000000;
+const SLIDER_MIN = 10000000;
+const SLIDER_MAX = 150000000;
+
+function formatNumberInput(value) {
+  const num = Number(value) || 0;
+  return num > 0 ? num.toLocaleString("vi-VN") : "";
+}
 const DEFAULT_SELECTED_SLOTS = ["CPU", "Mainboard", "RAM", "VGA", "SSD", "PSU", "Case"];
 const useCases = [
   { value: "gaming", title: "Gaming", detail: "Ưu tiên card đồ họa, FPS cao", icon: "◈" },
@@ -41,6 +50,36 @@ function getRequirementSlots(requirements) {
 
 export function AiBuilderPage() {
   const [budget, setBudget] = useState(30000000);
+  const [budgetInput, setBudgetInput] = useState(() => formatNumberInput(30000000));
+
+  function updateBudget(nextValue) {
+    const clamped = Math.min(MAX_BUDGET, Math.max(MIN_BUDGET, Math.round(nextValue)));
+    setBudget(clamped);
+    setBudgetInput(formatNumberInput(clamped));
+  }
+
+  function handleBudgetTextChange(event) {
+    const digits = event.target.value.replace(/[^\d]/g, "");
+    if (!digits) {
+      setBudgetInput("");
+      return;
+    }
+    const parsed = Math.min(MAX_BUDGET, Number(digits));
+    setBudgetInput(formatNumberInput(parsed));
+    if (parsed >= MIN_BUDGET) {
+      setBudget(parsed);
+    }
+  }
+
+  function handleBudgetTextBlur() {
+    const digits = budgetInput.replace(/[^\d]/g, "");
+    const parsed = Number(digits);
+    if (!parsed || parsed < MIN_BUDGET) {
+      updateBudget(MIN_BUDGET);
+    } else {
+      updateBudget(parsed);
+    }
+  }
   const [purpose, setPurpose] = useState("gaming");
   const [selectedSlots, setSelectedSlots] = useState(DEFAULT_SELECTED_SLOTS);
   const [requirements, setRequirements] = useState("");
@@ -246,8 +285,35 @@ export function AiBuilderPage() {
         <div className="ai-layout">
         <form className="ai-form checkout-card" onSubmit={generateBuild}>
           <div className="ai-form-title"><span>01</span><div><h2>Ngân sách dự kiến</h2><p>Ngân sách dành cho những linh kiện bạn chọn mua</p></div></div>
-          <div className="budget-options">{budgets.map((amount) => <button key={amount} className={budget === amount ? "active" : ""} type="button" onClick={() => setBudget(amount)}>{amount / 1000000} triệu</button>)}</div>
-          <label className="budget-range">Ngân sách của bạn <strong>{formatPrice(budget)}</strong><input type="range" min="15000000" max="80000000" step="1000000" value={budget} onChange={(event) => setBudget(Number(event.target.value))} /><span><small>15 triệu</small><small>80 triệu</small></span></label>
+          <div className="budget-options">{budgets.map((amount) => <button key={amount} className={budget === amount ? "active" : ""} type="button" onClick={() => updateBudget(amount)}>{amount / 1000000} triệu</button>)}</div>
+          <div className="ai-budget-custom">
+            <label htmlFor="ai-budget-input">Hoặc nhập ngân sách tùy ý (tối đa 1 tỷ)</label>
+            <div className="ai-budget-input-wrap">
+              <input
+                id="ai-budget-input"
+                type="text"
+                inputMode="numeric"
+                value={budgetInput}
+                onChange={handleBudgetTextChange}
+                onBlur={handleBudgetTextBlur}
+                placeholder="VD: 120.000.000"
+                aria-label="Nhập ngân sách dự kiến theo VNĐ"
+              />
+              <span className="ai-budget-unit">₫</span>
+            </div>
+          </div>
+          <label className="budget-range">
+            Ngân sách của bạn <strong>{formatPrice(budget)}</strong>
+            <input
+              type="range"
+              min={SLIDER_MIN}
+              max={SLIDER_MAX}
+              step="1000000"
+              value={Math.min(Math.max(budget, SLIDER_MIN), SLIDER_MAX)}
+              onChange={(event) => updateBudget(Number(event.target.value))}
+            />
+            <span><small>10 triệu</small><small>150 triệu+</small></span>
+          </label>
           <div className="ai-form-title"><span>02</span><div><h2>Mục đích sử dụng</h2><p>Để AI cân đối linh kiện hợp lý hơn</p></div></div>
           <div className="purpose-options">{useCases.map((item) => <button key={item.value} type="button" className={purpose === item.value ? "active" : ""} onClick={() => setPurpose(item.value)}><span>{item.icon}</span><strong>{item.title}</strong><small>{item.detail}</small></button>)}</div>
           <div className="ai-form-title"><span>03</span><div><h2>Linh kiện muốn mua</h2><p>Bỏ chọn những món bạn đã có sẵn</p></div></div>

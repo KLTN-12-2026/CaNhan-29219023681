@@ -194,6 +194,8 @@ public sealed record ShippingTrackDto(
     string StatusLabel,
     IReadOnlyList<ShippingTrackEventDto> Events);
 
+public sealed record CustomerReturnRequest(string Reason, IReadOnlyList<OrderLineRequest>? Items);
+
 public sealed record CancelCustomerOrderRequest(string Reason);
 
 public sealed record AdminOrderDto(
@@ -332,7 +334,7 @@ public sealed record BuildCheckRequest(string[]? ProductIds);
 
 public sealed record AiChatResponse(Guid ConversationId, string Reply, IReadOnlyList<ProductDto> SuggestedProducts);
 
-public sealed record AiConsultRequest(string PromptText, IReadOnlyList<string>? RecentMessages = null, IReadOnlyList<string>? PreviousProductIds = null);
+public sealed record AiConsultRequest(string PromptText, IReadOnlyList<string>? RecentMessages = null, IReadOnlyList<string>? PreviousProductIds = null, string? LastAnswer = null);
 
 public sealed record AiConsultResponse(
     Guid ConsultLogId,

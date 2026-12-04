@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestCaseEntity>
+  <description>CPU Intel, ngân sách và lý do chọn CPU</description>
+  <name>04_AI</name>
+  <tag>WebUI</tag>
+  <recordOption>OTHER</recordOption>
+  <testCaseGuid>49f6eb40-eafc-40df-a29d-20d615e0174f</testCaseGuid>
+</TestCaseEntity>

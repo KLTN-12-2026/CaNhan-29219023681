@@ -92,24 +92,6 @@ export function ManagerLayout() {
             <span className="stf-nav-icon">🖥️</span>
             <span className="stf-nav-label">Quản lý Sản phẩm</span>
           </NavLink>
-
-          <NavLink
-            to="/staff/orders"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">📦</span>
-            <span className="stf-nav-label">Giám sát Đơn hàng</span>
-          </NavLink>
-
-          <NavLink
-            to="/staff/support"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">💬</span>
-            <span className="stf-nav-label">Giám sát Helpdesk</span>
-          </NavLink>
         </nav>
 
         <div className="stf-sidebar-foot">

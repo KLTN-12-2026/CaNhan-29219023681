@@ -49,32 +49,37 @@ export function CustomerSupportPage() {
 
   const [chatReply, setChatReply] = useState("");
   const [busy, setBusy] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [toast, setToast] = useState({ type: "", text: "" });
 
-  const loadTickets = useCallback(async () => {
+  const loadTickets = useCallback(async (isInitial = false) => {
     try {
       const list = await fetchMySupportTickets();
       const safe = Array.isArray(list) ? list : [];
       setTickets(safe);
-      if (safe.length > 0 && !selectedId && !showCreateForm) {
-        setSelectedId(safe[0].id);
+      setLoadError("");
+      setSelectedId((prev) => (prev || showCreateForm ? prev : safe[0]?.id || null));
+    } catch (err) {
+      if (isInitial) {
+        setLoadError(err?.message || "Không thể tải danh sách phiếu hỗ trợ.");
       }
-    } catch {
-      // ignore polling transient errors
+    } finally {
+      if (isInitial) setInitialLoading(false);
     }
-  }, [selectedId, showCreateForm]);
+  }, [showCreateForm]);
 
   useEffect(() => {
-    loadTickets();
+    loadTickets(true);
     fetchMyOrders({ pageSize: 20 })
       .then((res) => setOrders(Array.isArray(res?.items) ? res.items : []))
       .catch(() => {});
-  }, [loadTickets]);
+  }, []);
 
   // Real-time polling fallback every 5s for Staff replies
   useEffect(() => {
     const timer = setInterval(() => {
-      loadTickets();
+      loadTickets(false);
     }, 5000);
     return () => clearInterval(timer);
   }, [loadTickets]);
@@ -101,7 +106,7 @@ export function CustomerSupportPage() {
 
   async function handleCreateTicket(event) {
     event.preventDefault();
-    if (!messageText.trim() || attachmentError) return;
+    if (busy || !messageText.trim() || attachmentError) return;
     setBusy(true);
     setToast({ type: "", text: "" });
     try {
@@ -128,6 +133,7 @@ export function CustomerSupportPage() {
   }
 
   async function closeTicket() {
+    if (busy || !activeTicket) return;
     setBusy(true);
     try {
       await closeMySupportTicket(activeTicket.id);
@@ -141,7 +147,7 @@ export function CustomerSupportPage() {
 
   async function handleSendChat(event) {
     event.preventDefault();
-    if (!activeTicket || !chatReply.trim()) return;
+    if (busy || !activeTicket || !chatReply.trim()) return;
     setBusy(true);
     try {
       const updated = await sendCustomerTicketMessage(activeTicket.id, chatReply.trim());

@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestCaseEntity>
+  <description>Kiểm tra danh mục và giá từ Excel</description>
+  <name>09_ExcelCatalog</name>
+  <tag />
+  <comment />
+  <recordOption>OTHER</recordOption>
+  <testCaseGuid>d465fef5-6148-4ad5-8ebc-0da9f701ab3c</testCaseGuid>
+  <variable>
+    <defaultValue>'CPU-01'</defaultValue>
+    <description />
+    <id>008ee8b8-3306-4a6e-8859-6b3827d83f72</id>
+    <masked>false</masked>
+    <name>caseId</name>
+  </variable>
+  <variable>
+    <defaultValue>'CPU'</defaultValue>
+    <description />
+    <id>5c84dd56-46e2-4a94-96c3-c6901084e15a</id>
+    <masked>false</masked>
+    <name>category</name>
+  </variable>
+  <variable>
+    <defaultValue>'5000000'</defaultValue>
+    <description />
+    <id>2e98ae6a-e5ce-46e6-a872-a1f6671bdce2</id>
+    <masked>false</masked>
+    <name>maxPrice</name>
+  </variable>
+  <variable>
+    <defaultValue>'HAS_RESULTS'</defaultValue>
+    <description />
+    <id>14a1f0f7-c2ff-47ea-ab24-8f6e34240c1a</id>
+    <masked>false</masked>
+    <name>expected</name>
+  </variable>
+</TestCaseEntity>

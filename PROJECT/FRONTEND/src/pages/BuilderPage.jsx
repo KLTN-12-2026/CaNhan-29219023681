@@ -6,6 +6,7 @@ import { downloadBuildFile, fetchProducts, isApiConfigured } from "../services/a
 import { searchText } from "../utils/catalogFilters.js";
 import { evaluate4LayerCompatibility } from "@ai/compatibility4Layer.js";
 import { PcBuilderInsightsPanel } from "@ai/PcBuilderInsightsPanel.jsx";
+import { BuilderUpgradeModal, computeBuilderUpgrades } from "../components/BuilderUpgradeCompare.jsx";
 import { formatPrice, readStorage, writeStorage } from "../utils/format.js";
 
 const BUILDER_CATEGORIES = [
@@ -111,6 +112,7 @@ export function BuilderPage() {
 
   // Modal selector state
   const [activeCategoryModal, setActiveCategoryModal] = useState(null);
+  const [activeUpgradeSlot, setActiveUpgradeSlot] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCompatibleOnly, setFilterCompatibleOnly] = useState(true);
   const [maxPriceFilter, setMaxPriceFilter] = useState(null);
@@ -135,6 +137,11 @@ export function BuilderPage() {
   const fourLayerReport = useMemo(
     () => evaluate4LayerCompatibility(selectedParts, "1440p"),
     [selectedParts],
+  );
+
+  const upgradesBySlot = useMemo(
+    () => computeBuilderUpgrades(selectedParts, products),
+    [selectedParts, products],
   );
 
   const normalizedPartsList = useMemo(
@@ -491,6 +498,25 @@ export function BuilderPage() {
                           <strong className="p6-item-total">{formatPrice(lineTotal)}</strong>
 
                           <div className="p6-item-actions">
+                            {(() => {
+                              const pickCount = upgradesBySlot[cat.id]?.picks?.length || 0;
+                              return (
+                                <button
+                                  type="button"
+                                  className={`p6-btn-upgrade ${pickCount > 0 ? "has-picks" : ""}`}
+                                  onClick={() => setActiveUpgradeSlot(cat.id)}
+                                  title={
+                                    pickCount > 0
+                                      ? `Có ${pickCount} đề xuất linh kiện tốt hơn — Bấm để so sánh`
+                                      : "So sánh & tìm đề xuất linh kiện tốt hơn"
+                                  }
+                                  aria-label={`So sánh và đề xuất ${cat.shortLabel} tốt hơn`}
+                                >
+                                  <span>✦</span>
+                                  {pickCount > 0 && <span className="p6-upgrade-count">{pickCount}</span>}
+                                </button>
+                              );
+                            })()}
                             <button
                               type="button"
                               className="p6-btn-edit"
@@ -588,6 +614,17 @@ export function BuilderPage() {
           fourLayerReport={fourLayerReport}
         />
       </div>
+
+      {/* Modal So sánh & Đề xuất linh kiện tốt hơn cho từng dòng */}
+      {activeUpgradeSlot && selectedParts[activeUpgradeSlot] && (
+        <BuilderUpgradeModal
+          slot={activeUpgradeSlot}
+          currentPart={selectedParts[activeUpgradeSlot]}
+          slotGroup={upgradesBySlot[activeUpgradeSlot]}
+          onSelectPart={handleSelectPart}
+          onClose={() => setActiveUpgradeSlot(null)}
+        />
+      )}
 
       {/* 4. COMPONENT SELECTOR MODAL (max-w-1000px, 2-Column Body) */}
       {activeCategoryModal && (

@@ -1,5 +1,5 @@
 import { dispatchGhn, confirmBankReceipt } from "../../services/api.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   createStaffOrder,
@@ -182,6 +182,7 @@ export function StaffOrdersPage() {
     }
   }
 
+  const counterRequest = useRef(null);
   async function handleCreateOrderSubmit(event) {
     event.preventDefault();
     setCreateError("");
@@ -191,7 +192,7 @@ export function StaffOrdersPage() {
     }
     setBusy(true);
     try {
-      const created = await createStaffOrder({
+      const payload = {
         customerName: createForm.customerName.trim(),
         phone: createForm.phone.trim(),
         email: createForm.email.trim() || null,
@@ -199,7 +200,11 @@ export function StaffOrdersPage() {
         note: createForm.note.trim() || null,
         paymentMethod: createForm.paymentMethod,
         items: [{ productId: createForm.productId, quantity: Number(createForm.quantity) || 1 }],
-      });
+      };
+      const signature = JSON.stringify(payload);
+      if (counterRequest.current?.signature !== signature) counterRequest.current = { signature, id: crypto.randomUUID() };
+      const created = await createStaffOrder({ ...payload, requestId: counterRequest.current.id });
+      counterRequest.current = null;
       setCreateOpen(false);
       setCreateForm((prev) => ({ ...prev, customerName: "", phone: "", email: "", address: "", note: "", quantity: 1 }));
       await refreshData({ silent: true });
@@ -469,6 +474,7 @@ export function StaffOrdersPage() {
                 <div className="stf-info-box">
                   <h3>Thanh toán &amp; Ghi chú</h3>
                   <p><strong>Phương thức:</strong> {selectedOrder.paymentMethod || "COD"}</p>
+                  {selectedOrder.status === "Đã hủy" && selectedOrder.paymentStatus === "success" && <p role="status">Đã nhận tiền sau khi hủy. Cần đối soát hoàn tiền.</p>}
                   {selectedOrder.paymentMethod === "vietqr" && <div>
                     <p>Nội dung chuyển khoản: <strong>{selectedOrder.transferMemo}</strong></p>
                     {selectedOrder.paymentStatus === "success" ? <strong>Đã đối soát tiền vào</strong> : selectedOrder.status === "Chờ xác nhận" && <form key={selectedOrder.id} onSubmit={async event => {
@@ -476,7 +482,7 @@ export function StaffOrdersPage() {
                       const fields = new FormData(event.currentTarget);
                       setBusy(true);
                       try {
-                        await confirmBankReceipt(selectedOrder.id,fields.get("reference"),Number(fields.get("received")));
+                        await confirmBankReceipt(selectedOrder.id,fields.get("reference"),Number(fields.get("received")),selectedOrder.paymentMethod);
                         await refreshData({silent:true});
                         setFeedback({type:"success", text:"Đã xác nhận tiền vào theo sao kê."});
                       } catch (error) {setFeedback({type:"error",text:error.message});}

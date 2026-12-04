@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestCaseEntity>
+  <description>Danh sách người dùng và tình trạng thanh toán</description>
+  <name>08_Admin</name>
+  <tag>WebUI</tag>
+  <recordOption>OTHER</recordOption>
+  <testCaseGuid>e526e547-76b1-4ecc-b121-96f34f1c99f4</testCaseGuid>
+</TestCaseEntity>

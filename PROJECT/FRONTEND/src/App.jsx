@@ -17,7 +17,6 @@ import { NotFoundPage } from "./pages/NotFoundPage.jsx";
 import { PromotionsPage } from "./pages/PromotionsPage.jsx";
 
 import { InfoPage } from "./pages/InfoPage.jsx";
-import "./styles.css";
 
 const BuilderPage = lazy(() => import("./pages/BuilderPage.jsx").then(module => ({ default: module.BuilderPage })));
 const AiBuilderPage = lazy(() => import("@ai/AiBuilderPage.jsx").then(module => ({ default: module.AiBuilderPage })));
@@ -64,6 +63,11 @@ function RoleRoute({ allowedRoles, children }) {
   }
 
   return children;
+}
+
+function ManagerOrAdminLayout() {
+  const { role } = getSessionAuth();
+  return role === "admin" ? <AdminLayout /> : <ManagerLayout />;
 }
 
 export default function App() {
@@ -262,7 +266,7 @@ export default function App() {
               path="/manager/products"
               element={
                 <RoleRoute allowedRoles={["manager", "admin"]}>
-                  <ManagerLayout />
+                  <ManagerOrAdminLayout />
                 </RoleRoute>
               }
             >
@@ -273,7 +277,7 @@ export default function App() {
               path="/manager/ai"
               element={
                 <RoleRoute allowedRoles={["manager", "admin"]}>
-                  <ManagerLayout />
+                  <ManagerOrAdminLayout />
                 </RoleRoute>
               }
             >
@@ -283,7 +287,7 @@ export default function App() {
               path="/manager/reports"
               element={
                 <RoleRoute allowedRoles={["manager", "admin"]}>
-                  <ManagerLayout />
+                  <ManagerOrAdminLayout />
                 </RoleRoute>
               }
             >

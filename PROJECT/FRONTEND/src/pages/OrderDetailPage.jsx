@@ -1,3 +1,4 @@
+import { ReturnRequestForm } from "./orders/ReturnRequestForm.jsx";
 import { OrderPayment, onlinePayments } from "../components/OrderPayment.jsx";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -476,6 +477,7 @@ export function OrderDetailPage() {
 
           {isDelivered && (
             <>
+              {Date.now() <= Date.parse(order.updatedAt) + 15 * 86400000 && <ReturnRequestForm key={order.id} order={order} />}
               <button
                 type="button"
                 className="uc6-btn-ghost"

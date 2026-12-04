@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestCaseEntity>
+  <description>Mẫu CPU, ảnh, quản trị AI và báo cáo</description>
+  <name>07_Manager</name>
+  <tag>WebUI</tag>
+  <recordOption>OTHER</recordOption>
+  <testCaseGuid>c0f3ce45-e106-479c-9e26-37d6de43b7fa</testCaseGuid>
+</TestCaseEntity>

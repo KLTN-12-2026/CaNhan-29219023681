@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestCaseEntity>
+  <description>Chọn và gỡ linh kiện, kiểm tra chi phí</description>
+  <name>03_Builder</name>
+  <tag>WebUI</tag>
+  <recordOption>OTHER</recordOption>
+  <testCaseGuid>91c239d6-5966-4492-9080-40dabbe404f1</testCaseGuid>
+</TestCaseEntity>

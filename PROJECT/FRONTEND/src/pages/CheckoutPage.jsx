@@ -108,7 +108,7 @@ export function CheckoutPage() {
   const quoted = deliveryType === "showroom" || (quote && destination && (!useGhn || (rate?.ghn && Number.isFinite(liveFee))));
   const grandTotal = subtotal + shippingFee - voucherDiscount;
   useEffect(() => {
-    if (paymentMethod !== "cod" && (!rate?.[paymentMethod] || grandTotal <= 0 || (paymentMethod === "momo" && (grandTotal < 1000 || grandTotal > 50000000)))) setPaymentMethod("cod");
+    if (paymentMethod !== "cod" && (!rate?.[paymentMethod] || grandTotal <= 0)) setPaymentMethod("cod");
   }, [rate, grandTotal, paymentMethod]);
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -145,7 +145,7 @@ export function CheckoutPage() {
     const errors = {};
     const normalizedPhone = phone.trim().replace(/\s+/g, "");
     if (!fullName.trim()) errors.fullName = "Vui lòng nhập họ tên người nhận.";
-    if (!/^0\d{9,10}$/.test(normalizedPhone)) errors.phone = "Vui lòng nhập số điện thoại hợp lệ (10–11 số).";
+    if (!/^0\d{9}$/.test(normalizedPhone)) errors.phone = "Vui lòng nhập số điện thoại hợp lệ (10 số).";
     if (deliveryType === "home" && !addressDetail.trim()) {
       errors.addressDetail = "Vui lòng nhập địa chỉ giao hàng chi tiết.";
     }
@@ -519,7 +519,7 @@ export function CheckoutPage() {
                 </div>
               </label>
               {Object.entries(onlinePayments).map(([method,label]) => {
-                const allowed = rate?.[method] && grandTotal > 0 && (method !== "momo" || (grandTotal >= 1000 && grandTotal <= 50000000));
+                const allowed = rate?.[method] && grandTotal > 0;
                 return <label key={method} className={`p7-radio-card ${paymentMethod === method ? "is-selected" : ""}`}>
                   <input type="radio" name="payment" checked={paymentMethod === method} disabled={!allowed} onChange={() => setPaymentMethod(method)}/>
                   <div><strong>{label}</strong>{!allowed && <small>{!rate?.[method] ? "Chưa mở tại cửa hàng" : "Không áp dụng cho số tiền này"}</small>}</div>

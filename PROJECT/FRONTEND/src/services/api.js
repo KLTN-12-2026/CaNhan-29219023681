@@ -2,12 +2,23 @@ import { apiBaseUrl, request } from "./http.js";
 export { isApiConfigured } from "./http.js";
 export * from "@ai/api.js";
 
+export function fetchFeaturedProducts() {
+  return request("/products?featured=true&pageSize=500");
+}
+
 export function searchProductPreview(search, signal) {
   const params = new URLSearchParams({ search, pageSize: "5" });
   return request(`/products?${params}`, { signal });
 }
 
-export function fetchProducts({ category, search, pageSize = 500 } = {}) {
+const PRODUCTS_CACHE = new Map();
+const PRODUCTS_CACHE_TTL_MS = 45_000;
+
+export function invalidateProductsCache() {
+  PRODUCTS_CACHE.clear();
+}
+
+export function fetchProducts({ category, search, pageSize = 500, force = false } = {}) {
   const params = new URLSearchParams({ pageSize: String(pageSize) });
   const categoryAliases = {
     VGA: "Card màn hình",
@@ -16,13 +27,19 @@ export function fetchProducts({ category, search, pageSize = 500 } = {}) {
   };
   if (category) params.set("category", categoryAliases[category] || category);
   if (search) params.set("search", search);
+  const cacheKey = params.toString();
+  const cached = !force ? PRODUCTS_CACHE.get(cacheKey) : null;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.promise;
+  }
+
   const pageUrl = (page) => {
     const pageParams = new URLSearchParams(params);
     pageParams.set("page", String(page));
     return `/products?${pageParams}`;
   };
 
-  return request(pageUrl(1)).then(async (firstPage) => {
+  const promise = request(pageUrl(1)).then(async (firstPage) => {
     if (!Array.isArray(firstPage?.items)) {
       throw new Error("Máy chủ không trả về danh sách sản phẩm hợp lệ.");
     }
@@ -41,7 +58,13 @@ export function fetchProducts({ category, search, pageSize = 500 } = {}) {
       ...firstPage,
       items: [firstPage, ...remainingPages].flatMap((page) => page.items),
     };
+  }).catch((err) => {
+    PRODUCTS_CACHE.delete(cacheKey);
+    throw err;
   });
+
+  PRODUCTS_CACHE.set(cacheKey, { promise, expiresAt: Date.now() + PRODUCTS_CACHE_TTL_MS });
+  return promise;
 }
 
 export function fetchCategories() {
@@ -233,11 +256,16 @@ export function addCartItemsBulk(productIds) {
 }
 
 export async function downloadBuildFile(format, { parts, buildCode, shareUrl, targetResolution = "1440p" }) {
+  if (!apiBaseUrl) throw new Error("API chưa được cấu hình.");
   const endpoint = format === "excel" ? "/pc-builder/export/excel" : "/pc-builder/export/pdf";
+  const accessToken = sessionStorage.getItem("nova-access-token");
   const response = await fetch(`${apiBaseUrl}${endpoint}`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
     body: JSON.stringify({ parts, buildCode, shareUrl, targetResolution }),
   });
   if (!response.ok) {
@@ -572,8 +600,8 @@ export function startOrderPayment(orderId) {
   return request(`/orders/${encodeURIComponent(orderId)}/payment`, {method: "POST"});
 }
 
-export function confirmBankReceipt(id, reference, amount) {
-  return request(`/staff/orders/${encodeURIComponent(id)}/vietqr/confirm`, {
+export function confirmBankReceipt(id, reference, amount, method = "vietqr") {
+  return request(`/staff/orders/${encodeURIComponent(id)}/${encodeURIComponent(method)}/confirm`, {
     method: "POST", body: JSON.stringify({reference, amount}),
   });
 }

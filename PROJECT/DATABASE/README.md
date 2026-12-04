@@ -21,3 +21,7 @@ For an existing database using the current schema, apply the updated script afte
 After moving an existing image collection into the flat folder, update stored image URLs once with `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f DATABASE/flatten_product_image_paths.sql`.
 
 The support update adds the assigned employee to each ticket and tracks staff availability by session. Apply the idempotent schema before restarting the updated API. For PostgreSQL servers with pgvector installed, run `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f DATABASE/enable_pgvector.sql` to enable the extension and the 1024-dimensional inner-product index. Re-index products from the AI management page. The consultation endpoint detects pgvector at runtime and otherwise uses a dot product over the normalized arrays.
+
+## Khôi phục bản sao lưu của cửa hàng
+
+Tải tệp ZIP từ trang quản trị và giải nén vào thư mục riêng. Khôi phục `database.dump` vào một cơ sở dữ liệu trống bằng `pg_restore --exit-on-error --no-owner -d "$TARGET_DATABASE_URL" database.dump`. Chép nội dung `uploads/products/` vào thư mục cấu hình bởi `ProductPhotos__Directory` (mặc định `DATABASE/uploads/products`). Kiểm tra một đơn hàng và ảnh sản phẩm trước khi chuyển ứng dụng sang dữ liệu đã khôi phục. Các ảnh danh mục có sẵn trong `DATABASE/data` đi cùng bản phát hành.

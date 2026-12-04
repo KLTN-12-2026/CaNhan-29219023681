@@ -1,0 +1,10 @@
+.runtime/
+Reports/
+Libs/
+bin/
+.gradle/
+.cache/
+.settings/
+.project
+.classpath
+.DS_Store

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestCaseEntity>
+  <description>Bảo vệ checkout và kiểm tra dữ liệu đăng nhập</description>
+  <name>01_Guest</name>
+  <tag>WebUI</tag>
+  <recordOption>OTHER</recordOption>
+  <testCaseGuid>88627405-1bbf-4742-a953-3a0245257009</testCaseGuid>
+</TestCaseEntity>

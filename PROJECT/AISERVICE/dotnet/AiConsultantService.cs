@@ -197,14 +197,29 @@ public static class AiConsultantService
                     "VGA" or "RAM" or "SSD" => BuildPreferences.Capacity(slot, current.Product, CatalogMapper.Read(current.Product)) is > 0 and var gb ? $"{gb} GB" : null,
                     _ => null
                 };
+                var purposeReason = (slot, purpose) switch {
+                    ("VGA", "gaming") => "Đồ họa game được ưu tiên phần ngân sách lớn nhất. ",
+                    ("CPU", "creator") => "Số nhân là một tiêu chí ưu tiên cho tác vụ render đa luồng. ",
+                    ("RAM", "creator") => "Bộ chọn ưu tiên dung lượng RAM cho dự án nhiều dữ liệu. ",
+                    ("Mainboard", _) => "Bộ chọn đối chiếu socket CPU và chuẩn RAM của bo mạch. ",
+                    ("PSU", _) => $"Cấu hình có mức nguồn khuyến nghị {report!.RecommendedPsuWatt} W. ",
+                    _ => ""
+                };
                 var priceRank = pools[i].Count(c => c.Product.Price < current.Product.Price);
-                reasons[slot] = (string.IsNullOrEmpty(relevantSpecs) ? "" : relevantSpecs + ". ")
+                reasons[slot] = purposeReason + (string.IsNullOrEmpty(relevantSpecs) ? "" : relevantSpecs + ". ")
                     + (priceRank == 0 ? "Mức giá thấp nhất trong nhóm đạt điều kiện." :
                     $"Chiếm {current.Product.Price / Math.Max(1, total):P0} tổng giá. Bộ chọn cân đối giá và thông số theo nhu cầu sử dụng.");
                 options[current.Part.Slot] = pools[i].Where(c => c != current &&
                     total - current.Product.Price + c.Product.Price <= budget &&
                     Compatibility4LayerEngine.Evaluate(best.Select((b, j) => j == i ? c.Part : b.Part).ToList()).OverallStatus != "ERROR")
                     .Select(c => c.Product.Slug).ToArray();
+                if (options[slot].FirstOrDefault() is { } alternative)
+                {
+                    var other = pools[i].First(c => c.Product.Slug == alternative);
+                    var delta = other.Product.Price - current.Product.Price;
+                    var difference = delta == 0 ? "cùng giá" : $"{(delta > 0 ? "cao hơn" : "thấp hơn")} {Math.Abs(delta):N0} ₫";
+                    reasons[slot] += $" Có thể thay bằng {other.Product.Name}, {difference}, vẫn trong ngân sách và vượt qua kiểm tra tương thích.";
+                }
             }
         }
         return new(best.Select(c => c.Product).ToList(), report, explanation)
@@ -216,12 +231,20 @@ public static class AiConsultantService
     private static int ReadCount(string text, string pattern) =>
         int.TryParse(Regex.Match(text, pattern, RegexOptions.IgnoreCase).Groups[1].Value, out var n) ? n : 0;
 
+    private static bool IsConstraintTurn(string message) =>
+        Regex.IsMatch(BuildPreferences.Fold(message), @"^(?:toi |minh )?(?:bat buoc|uu tien|yeu cau|chi dung|chi lay|phai dung|toi thieu|toi da)\b");
+
+    internal static bool IsBuildTurn(string message, IReadOnlyList<string> recent) =>
+        IsBuildRequest(message) || (IsConstraintTurn(message) && recent.Any(IsBuildRequest));
+
     internal static bool IsBuildRequest(string message)
     {
         var text = BuildPreferences.Fold(message);
-        if (Regex.IsMatch(text, @"^(?:xin |hoi |cho (?:minh|toi) (?:hoi |biet )?)?(?:gia|thong so)\b")) return false;
-        if (Regex.IsMatch(text, @"\b(la gi|tai sao|vi sao|khac (gi|nhau)|so sanh|bao nhieu|tong gia|thuoc loai|la mau nao|dang dung gi|khac biet|hay hon|tot hon|phi ship|van chuyen|voucher|bao hanh|giao hang|khuyen mai|con hang|la sao|nen chon|nen dung)\b")) return false;
-        return Regex.IsMatch(text, @"\b(pc|build|cau hinh|gaming|render|van phong|intel|amd|ryzen|rtx|rx|nvidia|geforce|i[3579]|cpu|ram|ssd|vga|gpu|psu|nguon|case|mainboard|tan nhiet|wifi|doi sang|nang len|man hinh|ddr[45]|trieu)\b|\d\s*tr\b");
+        if (Regex.IsMatch(text, @"\b(lam sao|phai lam gi|hoat dong|nghia la|nam nao|khi nao|o dau|la ai|de lam gi|khac nhau|co phai|co can|nhu nao|co nghia|nen mua|choi duoc|chay duoc|khong len|khong chay|bi loi)\b|\bkhong[?.! ]*$")) return false;
+        if (Regex.IsMatch(text, @"^(?:xin |hoi |cho (?:minh|toi) (?:hoi |biet |xem )?)?(?:gia|thong so|thong tin|chi tiet|xem|tim|review|danh gia|co ban)\b")) return false;
+        if (Regex.IsMatch(text, @"\b(la gi|tai sao|vi sao|khac (gi|nhau)|so sanh|bao nhieu|tong gia|thuoc loai|la mau nao|dang dung gi|khac biet|hay hon|tot hon|phi ship|van chuyen|voucher|bao hanh|giao hang|khuyen mai|con hang|la sao|vi ly do|ly do|giai thich|so voi|vs|la the nao|dung de lam gi|co nen|co tot|nhu the nao|nen chon|nen dung|thong tin|chi tiet)\b")) return false;
+        // Require explicit PC build / budget / upgrade intent (not bare single component names like "RTX 3060")
+        return Regex.IsMatch(text, @"\b(build|lap may|dung pc|dung may|cau hinh|bo pc|tu van pc|pc gaming|pc van phong|pc do hoa|pc render|doi sang|nang len|nang cap|ngan sach|trieu)\b|\d+\s*tr\b");
     }
 
     internal static AiConsultOutcome Answer(string text) => new(text, null, null, false, null, 0, 0, 0, []);
@@ -232,7 +255,7 @@ public static class AiConsultantService
         long budget = 20_000_000;
         var purpose = "gaming";
         var soft = new BuildPreferences();
-        foreach (var turn in recent.Where(IsBuildRequest).Append(prompt))
+        foreach (var turn in recent.Where(turn => IsBuildRequest(turn) || IsConstraintTurn(turn)).Append(prompt))
         {
             if (turn == prompt && filters is null && BuildPreferences.UnverifiedDetail(turn) is { } detail)
                 return Answer($"Chế độ cục bộ chưa kiểm chứng được điều kiện “{detail}”. Bạn muốn thay đổi điều kiện này thế nào?");
@@ -249,13 +272,14 @@ public static class AiConsultantService
                 && long.TryParse(Regex.Replace(match.Value, @"\D", ""), out var vnd)) budget = vnd;
         }
         foreach (var filter in filters ?? []) prefs.Add(filter);
-        var result = Optimize(purpose, budget, available, DefaultBuildSlots, prefs, false, relevant, soft);
+        var result = Optimize(purpose, budget, available, DefaultBuildSlots, prefs, false, relevant, soft, alternatives: true);
         if (result.Report is not { } report) return Answer(result.Explanation);
         var total = result.Products.Sum(p => CatalogMapper.DecimalToLong(p.Price));
         var warnings = report.Layers.SelectMany(l => l.Findings).Where(f => f.Severity == "WARNING").Select(f => f.Message);
+        var rationale = string.Join("\n", result.Products.Select(p => $"{p.Name} — {result.Reasons[NormalizeSlot(p)]}"));
         var title = purpose == "gaming" ? "PC Gaming" : purpose == "creator" ? "PC đồ họa và render" : "PC văn phòng";
         return new($"{title} trong ngân sách {budget:N0} ₫. {result.Explanation}", title,
-            $"Tổng {total:N0} ₫, còn {budget - total:N0} ₫.", true, string.Join(" ", warnings),
+            $"Tổng {total:N0} ₫, còn {budget - total:N0} ₫.\n{rationale}", true, string.Join(" ", warnings),
             total, report.EstimatedWattage, report.RecommendedPsuWatt, result.Products);
     }
     internal static long BuilderBudget(long ceiling, string requirements)

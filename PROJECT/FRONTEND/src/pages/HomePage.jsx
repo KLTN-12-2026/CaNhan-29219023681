@@ -1,7 +1,8 @@
+import { MEGA_SUBMENUS } from "../components/categoryMenus.js";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { categories, products as fallbackProducts } from "@catalog/products.js";
-import { fetchProducts, isApiConfigured } from "../services/api.js";
+import { fetchFeaturedProducts, isApiConfigured } from "../services/api.js";
 import { ProductCard } from "../components/ProductCard.jsx";
 
 const HERO_SLIDES = [
@@ -36,7 +37,7 @@ const HERO_SIDE_BANNERS = [
     tag: "DEAL HOT",
     title: "PC Gaming RTX 4060",
     sub: "Xem giá và thông số trong danh mục",
-    to: "/category/PC%20Gaming",
+    to: "/category/PC%20Gaming?q=4060",
     tone: "is-red",
   },
   {
@@ -62,42 +63,6 @@ const SUB_BANNERS = [
   { icon: "🚀", title: "Giao hàng siêu tốc", desc: "Theo dõi trạng thái đơn hàng", to: "/orders" },
 ];
 
-const HERO_SUB_MENUS = {
-  "PC Gaming": [
-    { label: "PC Gaming dưới 15 triệu", to: "/category/PC%20Gaming" },
-    { label: "PC Gaming 15 – 25 triệu (RTX 4060)", to: "/category/PC%20Gaming" },
-    { label: "PC Gaming Hi-End 2K / 4K", to: "/category/PC%20Gaming" },
-    { label: "Tự cấu hình PC Gaming", to: "/pc-builder" },
-  ],
-  "PC văn phòng": [
-    { label: "PC Đồ họa 3D / Kiến trúc", to: "/category/PC%20v%C4%83n%20ph%C3%B2ng" },
-    { label: "PC Văn phòng bền bỉ giá tốt", to: "/category/PC%20v%C4%83n%20ph%C3%B2ng" },
-    { label: "PC AI / Deep Learning", to: "/ai-builder" },
-  ],
-  "Linh kiện PC": [
-    { label: "CPU Intel Gen 14 / AMD Ryzen", to: "/category/CPU" },
-    { label: "Mainboard B760 / Z790 / B650", to: "/category/Mainboard" },
-    { label: "RAM DDR4 / DDR5 RGB", to: "/category/RAM" },
-    { label: "Ổ cứng SSD NVMe Gen4", to: "/category/SSD" },
-  ],
-  "Card màn hình": [
-    { label: "VGA NVIDIA RTX 4060 / 4070 / 4080", to: "/category/Card%20m%C3%A0n%20h%C3%ACnh" },
-    { label: "VGA AMD Radeon RX Series", to: "/category/Card%20m%C3%A0n%20h%C3%ACnh" },
-  ],
-  "Màn hình": [
-    { label: "Màn hình Gaming 144Hz – 240Hz", to: "/category/M%C3%A0n%20h%C3%ACnh" },
-    { label: "Màn hình Đồ họa IPS 2K / 4K", to: "/category/M%C3%A0n%20h%C3%ACnh" },
-  ],
-  Laptop: [
-    { label: "Laptop Gaming hiệu năng cao", to: "/category/Laptop" },
-    { label: "Laptop Creator / Văn phòng", to: "/category/Laptop" },
-  ],
-  "Gaming Gear": [
-    { label: "Bàn phím cơ Custom / Gaming", to: "/category/Gaming%20Gear" },
-    { label: "Chuột Gaming & Tai nghe", to: "/category/Gaming%20Gear" },
-  ],
-};
-
 const COMMITMENTS = [
   { icon: "🚚", title: "Giao hàng toàn quốc", desc: "Miễn phí nội thành, kiểm tra hàng trước khi thanh toán" },
   { icon: "💵", title: "Thanh toán khi nhận hàng", desc: "Thanh toán khi nhận hàng hoặc tại showroom" },
@@ -113,14 +78,18 @@ function discountOf(product) {
 export function HomePage() {
   const [slide, setSlide] = useState(0);
   const [hoveredCat, setHoveredCat] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [catalogError, setCatalogError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loadingCatalog, setLoadingCatalog] = useState(isApiConfigured());
   const [products, setProducts] = useState(isApiConfigured() ? [] : fallbackProducts);
 
   useEffect(() => {
     if (!isApiConfigured()) return undefined;
     let active = true;
-    fetchProducts({ pageSize: 100 })
+    setCatalogError("");
+    setLoadingCatalog(true);
+    fetchFeaturedProducts()
       .then((res) => {
         if (active && Array.isArray(res?.items)) {
           setProducts(res.items);
@@ -128,11 +97,14 @@ export function HomePage() {
       })
       .catch(error => {
         if (active) setCatalogError(error.message);
+      })
+      .finally(() => {
+        if (active) setLoadingCatalog(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   // Quick Filter States for Featured Sections
   const [gamingFilter, setGamingFilter] = useState("all");
@@ -176,7 +148,7 @@ export function HomePage() {
   // Section 2: PC Đồ họa - Workstation & Laptop
   const workstationProducts = useMemo(() => {
     const base = products.filter(
-      (p) => p.category === "PC văn phòng" || p.category === "Laptop" || p.type === "CPU"
+      (p) => p.category === "PC Đồ họa - Workstation" || p.category === "PC văn phòng" || p.category === "Laptop" || p.type === "CPU"
     );
     let filtered = base;
     if (workstationFilter === "laptop") filtered = base.filter((p) => p.category === "Laptop");
@@ -196,11 +168,11 @@ export function HomePage() {
   // Section 4: Màn hình & Gaming Gear
   const monitorGearProducts = useMemo(() => {
     const base = products.filter(
-      (p) => p.category === "Màn hình" || p.category === "Gaming Gear"
+      (p) => p.category === "Màn hình" || ["Gaming Gear", "Chuột", "Bàn phím"].includes(p.category)
     );
     let filtered = base;
     if (monitorFilter === "monitor") filtered = base.filter((p) => p.category === "Màn hình");
-    if (monitorFilter === "gear") filtered = base.filter((p) => p.category === "Gaming Gear");
+    if (monitorFilter === "gear") filtered = base.filter((p) => ["Gaming Gear", "Chuột", "Bàn phím"].includes(p.category));
     return filtered.slice(0, 5);
   }, [products, monitorFilter]);
 
@@ -260,14 +232,14 @@ export function HomePage() {
               </li>
             </ul>
 
-            {hoveredCat && HERO_SUB_MENUS[hoveredCat] && (
+            {hoveredCat && MEGA_SUBMENUS[hoveredCat] && (
               <div className="p1-hero-flyout">
                 <div className="p1-flyout-head">
                   <strong>{hoveredCat}</strong>
                   <Link to={`/category/${encodeURIComponent(hoveredCat)}`}>Xem tất cả →</Link>
                 </div>
                 <div className="p1-flyout-links">
-                  {HERO_SUB_MENUS[hoveredCat].map((item) => (
+                  {MEGA_SUBMENUS[hoveredCat].map((item) => (
                     <Link key={item.label} to={item.to}>
                       • {item.label}
                     </Link>
@@ -354,7 +326,12 @@ export function HomePage() {
         </div>
       </section>
 
-      {catalogError && <p className="p1-container api-notice" role="alert">{catalogError} <button type="button" onClick={() => window.location.reload()}>Thử lại</button></p>}
+      {catalogError && <p className="p1-container api-notice" role="alert">{catalogError} <button type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button></p>}
+      {loadingCatalog && products.length === 0 && (
+        <div className="p1-container" role="status" style={{ padding: "18px 0", textAlign: "center", color: "#6b7280", fontSize: "14px" }}>
+          Đang tải danh mục sản phẩm mới nhất từ kho hàng…
+        </div>
+      )}
       <section className="p1-container p1-section-gap">
         <div className="p1-flash-box">
           <div className="p1-flash-head">

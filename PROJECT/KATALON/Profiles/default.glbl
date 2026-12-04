@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<GlobalVariableEntities>
+  <name>default</name>
+  <defaultProfile>true</defaultProfile>
+  <GlobalVariableEntity>
+    <name>baseUrl</name>
+    <initValue>'http://127.0.0.1:5188'</initValue>
+    <valueType>STRING</valueType>
+  </GlobalVariableEntity>
+  <GlobalVariableEntity>
+    <name>headless</name>
+    <initValue>false</initValue>
+    <valueType>BOOLEAN</valueType>
+  </GlobalVariableEntity>
+</GlobalVariableEntities>

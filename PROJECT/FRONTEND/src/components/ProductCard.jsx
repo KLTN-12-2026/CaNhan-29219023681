@@ -40,7 +40,15 @@ export function ProductCard({ product, onAdded, showAddButton = true }) {
             <span className="p1-badge-discount">{product.badge}</span>
           ) : null}
         </div>
-        <img src={product.image} alt={product.name} loading="lazy" />
+        <img
+          src={product.image}
+          alt={product.name}
+          loading="lazy"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = "/images/catalog-placeholder.svg";
+          }}
+        />
       </Link>
 
       <div className="p1-card-body">
@@ -62,7 +70,7 @@ export function ProductCard({ product, onAdded, showAddButton = true }) {
 
         <div className="p1-card-price-block">
           <strong className="p1-price-now">{formatPrice(product.price)}</strong>
-          {product.oldPrice && product.oldPrice > product.price && (
+          {product.oldPrice > product.price && (
             <del className="p1-price-old">{formatPrice(product.oldPrice)}</del>
           )}
         </div>

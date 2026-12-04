@@ -1,8 +1,12 @@
-import products from "./catalog.json" with { type: "json" };
+import demoProducts from "./catalog.json" with { type: "json" };
 
-export { products };
+export const products = import.meta.env?.VITE_API_BASE_URL ? [] : demoProducts;
 
 export const categories = [
+  { name: "Laptop", slug: "Laptop", icon: "▱", detail: "Máy tính xách tay" },
+  { name: "Mini PC", slug: "Mini PC", icon: "▣", detail: "Máy tính nhỏ gọn" },
+  { name: "Chuột", slug: "Chuột", icon: "◉", detail: "Chuột máy tính" },
+  { name: "Bàn phím", slug: "Bàn phím", icon: "⌨", detail: "Bàn phím máy tính" },
   {
     "name": "PC Gaming",
     "slug": "PC Gaming",

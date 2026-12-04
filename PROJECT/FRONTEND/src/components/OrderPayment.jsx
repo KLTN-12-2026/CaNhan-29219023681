@@ -3,9 +3,7 @@ import { startOrderPayment } from "../services/api.js";
 import { formatPrice } from "../utils/format.js";
 
 export const onlinePayments = {
-  vnpay: "VNPAY",
   vietqr: "Chuyển khoản VietQR",
-  momo: "Ví MoMo",
 };
 
 export function OrderPayment({ orderId, method }) {
@@ -19,8 +17,7 @@ export function OrderPayment({ orderId, method }) {
     setError("");
     try {
       const data = await startOrderPayment(orderId);
-      if (method === "vietqr") setTransfer(data);
-      else window.location.assign(data.url);
+      setTransfer(data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -30,7 +27,7 @@ export function OrderPayment({ orderId, method }) {
 
   return <section aria-label="Thanh toán đơn hàng">
     {!transfer && <button type="button" className="p7-btn-primary" onClick={openPayment} disabled={loading}>
-      {loading ? "Đang mở thanh toán…" : method === "vietqr" ? "Xem mã chuyển khoản VietQR" : `Thanh toán qua ${onlinePayments[method]}`}
+      {loading ? "Đang mở thanh toán…" : "Xem mã chuyển khoản VietQR"}
     </button>}
     {transfer && <div>
       <img width="240" style={{maxWidth:"100%",height:"auto"}} src={transfer.qrUrl} referrerPolicy="no-referrer" alt="Mã VietQR chuyển khoản cho đơn hàng" />

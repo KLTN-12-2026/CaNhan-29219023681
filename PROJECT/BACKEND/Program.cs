@@ -14,6 +14,8 @@ using NovaPc.Api.Models;
 using NovaPc.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Environment.IsDevelopment() && builder.Configuration["LocalChat:Endpoint"] is null)
+    builder.Configuration["LocalChat:Endpoint"] = "http://127.0.0.1:8186/v1/chat/completions";
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException(
         "Missing ConnectionStrings:DefaultConnection. Set ConnectionStrings__DefaultConnection before starting the API.");
@@ -126,13 +128,35 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddHttpClient("ghn", client => client.Timeout = TimeSpan.FromSeconds(4));
-builder.Services.AddHttpClient("momo", client => client.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddScoped<GhnDelivery>();
 var app = builder.Build();
 ProductPhotos.Map(app);
 GhnDelivery.MapRoutes(app);
-app.MapWallets();
+app.MapVietQr();
 app.MapCommerce();
+app.UseForwardedHeaders(new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+{
+    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+        | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+});
+app.UseExceptionHandler(exceptionApp =>
+{
+    exceptionApp.Run(async context =>
+    {
+        var feature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>();
+        var ex = feature?.Error;
+        var isSerializationConflict = ex is Npgsql.PostgresException pg && pg.SqlState == "40001";
+        var badRequest = ex as BadHttpRequestException;
+        context.Response.StatusCode = badRequest?.StatusCode ?? (isSerializationConflict
+            ? StatusCodes.Status409Conflict
+            : StatusCodes.Status500InternalServerError);
+        context.Response.ContentType = "application/json; charset=utf-8";
+        var message = badRequest is not null ? "Dữ liệu gửi lên không hợp lệ." : isSerializationConflict
+            ? "Dữ liệu vừa thay đổi đồng thời. Vui lòng thử lại thao tác."
+            : "Hệ thống gặp sự cố tạm thời. Vui lòng thử lại sau ít phút.";
+        await context.Response.WriteAsJsonAsync(ApiResponse<object>.Fail(message));
+    });
+});
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -277,7 +301,7 @@ app.MapPost("/api/v1/auth/verify-otp", async (
     {
         Id = sessionId,
         UserId = user.Id,
-        RefreshToken = refreshToken,
+        RefreshToken = DigestRefreshToken(refreshToken),
         IpAddress = httpContext.Connection.RemoteIpAddress?.ToString(),
         UserAgent = httpContext.Request.Headers.UserAgent.ToString(),
         ExpiresAt = sessionExpiresAt,
@@ -486,7 +510,7 @@ async Task<IResult> HandleLoginAsync(
     {
         Id = sessionId,
         UserId = user.Id,
-        RefreshToken = refreshToken,
+        RefreshToken = DigestRefreshToken(refreshToken),
         IpAddress = httpContext.Connection.RemoteIpAddress?.ToString(),
         UserAgent = httpContext.Request.Headers.UserAgent.ToString(),
         ExpiresAt = sessionExpiresAt,
@@ -570,12 +594,16 @@ async Task<IResult> HandleGoogleLoginAsync(
     using var userInfoDoc = System.Text.Json.JsonDocument.Parse(userInfoJson);
     var root = userInfoDoc.RootElement;
     var email = NormalizeEmail(root.TryGetProperty("email", out var emailProp) ? emailProp.GetString() : null);
+    var emailVerified = root.TryGetProperty("email_verified", out var verifiedProp)
+        && ((verifiedProp.ValueKind == System.Text.Json.JsonValueKind.True)
+            || (verifiedProp.ValueKind == System.Text.Json.JsonValueKind.String
+                && string.Equals(verifiedProp.GetString(), "true", StringComparison.OrdinalIgnoreCase)));
     var fullName = root.TryGetProperty("name", out var nameProp) ? nameProp.GetString()?.Trim() : null;
     var picture = root.TryGetProperty("picture", out var picProp) ? picProp.GetString() : null;
 
-    if (!IsValidEmail(email))
+    if (!IsValidEmail(email) || !emailVerified)
     {
-        return Results.BadRequest(ApiResponse<object>.Fail("Tài khoản Google không cung cấp địa chỉ email hợp lệ."));
+        return Results.BadRequest(ApiResponse<object>.Fail("Tài khoản Google chưa xác minh email hợp lệ."));
     }
 
     var now = DateTimeOffset.UtcNow;
@@ -620,7 +648,7 @@ async Task<IResult> HandleGoogleLoginAsync(
     {
         Id = sessionId,
         UserId = user.Id,
-        RefreshToken = refreshToken,
+        RefreshToken = DigestRefreshToken(refreshToken),
         IpAddress = httpContext.Connection.RemoteIpAddress?.ToString(),
         UserAgent = httpContext.Request.Headers.UserAgent.ToString(),
         ExpiresAt = sessionExpiresAt,
@@ -650,15 +678,21 @@ app.MapPost("/api/v1/auth/refresh", async (
         return Results.Json(ApiResponse<object>.Fail("Phiên đăng nhập không tồn tại."), statusCode: StatusCodes.Status401Unauthorized);
     }
 
-    var session = await db.UserSessions
-        .Include(item => item.User)
-        .FirstOrDefaultAsync(item => item.RefreshToken == refreshToken, cancellationToken);
+    if (!IsIssuedRefreshToken(refreshToken)) return Results.Unauthorized();
+    var digest = DigestRefreshToken(refreshToken);
+    var session = await db.UserSessions.AsNoTracking().Include(item => item.User)
+        .FirstOrDefaultAsync(item => item.RefreshToken == digest || item.RefreshToken == refreshToken, cancellationToken);
     if (session is null || session.IsExpired || !session.User.IsActive)
     {
-        httpContext.Response.Cookies.Delete("nova_refresh_token", new CookieOptions { Path = "/api" });
         return Results.Json(ApiResponse<object>.Fail("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."), statusCode: StatusCodes.Status401Unauthorized);
     }
 
+    var nextToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    var nextDigest = DigestRefreshToken(nextToken);
+    var rotated = await db.UserSessions.Where(s => s.Id == session.Id && s.RefreshToken == session.RefreshToken)
+        .ExecuteUpdateAsync(update => update.SetProperty(s => s.RefreshToken, nextDigest), cancellationToken);
+    if (rotated == 0) return Results.Unauthorized();
+    SetRefreshTokenCookie(httpContext, nextToken, session.ExpiresAt);
     return Results.Ok(ApiResponse<AuthenticatedUserDto>.Ok(
         CreateAuthResponse(session.User, session.Id, jwtSecret, jwtIssuer, jwtAudience),
         "Đã làm mới phiên đăng nhập."));
@@ -670,9 +704,10 @@ app.MapPost("/api/v1/auth/logout", async (
     CancellationToken cancellationToken) =>
 {
     if (httpContext.Request.Cookies.TryGetValue("nova_refresh_token", out var refreshToken)
-        && !string.IsNullOrWhiteSpace(refreshToken))
+        && IsIssuedRefreshToken(refreshToken))
     {
-        var session = await db.UserSessions.FirstOrDefaultAsync(item => item.RefreshToken == refreshToken, cancellationToken);
+        var digest = DigestRefreshToken(refreshToken);
+        var session = await db.UserSessions.FirstOrDefaultAsync(item => item.RefreshToken == digest || item.RefreshToken == refreshToken, cancellationToken);
         if (session is not null)
         {
             db.UserSessions.Remove(session);
@@ -733,7 +768,7 @@ async Task<IResult> HandleUpdateProfileAsync(
                 return Results.BadRequest(ApiResponse<object>.Fail("Dung lượng ảnh đại diện vượt quá giới hạn tối đa 5MB."));
             }
         }
-        else if (!Uri.TryCreate(avatarUrl, UriKind.Absolute, out _) && !avatarUrl.StartsWith("/", StringComparison.Ordinal))
+        else if (!IsSafeHttpOrRelativeUrl(avatarUrl))
         {
             return Results.BadRequest(ApiResponse<object>.Fail("Đường dẫn ảnh đại diện không hợp lệ."));
         }
@@ -788,7 +823,12 @@ async Task<IResult> HandleChangePasswordAsync(
 
     user.PasswordHash = passwordHasher.HashPassword(user, request.NewPassword);
     user.UpdatedAt = DateTimeOffset.UtcNow;
-    db.SystemAuditLogs.Add(AuditTrail.Write(user.Id, "Đổi mật khẩu tài khoản", null));
+    var oldSessions = await db.UserSessions.Where(s => s.UserId == user.Id).ToListAsync(cancellationToken);
+    if (oldSessions.Count > 0)
+    {
+        db.UserSessions.RemoveRange(oldSessions);
+    }
+    db.SystemAuditLogs.Add(AuditTrail.Write(user.Id, "Đổi mật khẩu tài khoản (thu hồi phiên cũ)", null));
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<object>.Ok(new { changed = true }, "Đã đổi mật khẩu thành công."));
 }
@@ -991,6 +1031,7 @@ app.MapGet("/api/products", async (
     ApplicationDbContext db,
     string? category,
     string? search,
+    bool? featured, bool? browse, string[]? brands, long? minPrice, long? maxPrice, string? sort,
     int? page,
     int? pageSize,
     CancellationToken cancellationToken) =>
@@ -1003,13 +1044,45 @@ app.MapGet("/api/products", async (
         .Include(product => product.Images)
         .Where(product => product.IsActive);
 
+    if (featured == true)
+    {
+        var featuredIds = db.Database.SqlQueryRaw<Guid>("""
+            SELECT id AS "Value" FROM (
+                SELECT id, row_number() OVER (
+                    PARTITION BY category_id ORDER BY (stock_quantity > 0) DESC, created_at DESC, id
+                ) AS rank FROM products WHERE is_active
+            ) ranked WHERE rank <= 10
+            UNION
+            SELECT id FROM (
+                SELECT p.id FROM products p JOIN product_specifications s ON s.product_id = p.id
+                WHERE p.is_active AND p.stock_quantity > 0 AND jsonb_typeof(s.specs->'oldPrice') = 'number'
+                    AND (s.specs->>'oldPrice')::numeric > p.price
+                ORDER BY p.price / NULLIF((s.specs->>'oldPrice')::numeric, 0), p.id LIMIT 5
+            ) deals
+            UNION
+            SELECT product_id FROM (
+                SELECT i.product_id FROM order_items i JOIN orders o ON o.id = i.order_id
+                JOIN products p ON p.id = i.product_id JOIN categories c ON c.id = p.category_id
+                WHERE lower(o.status) = 'delivered' AND p.is_active AND c.name IN ('PC Gaming', 'Card màn hình')
+                GROUP BY i.product_id ORDER BY sum(i.quantity) DESC, i.product_id LIMIT 10
+            ) sellers
+            """);
+        query = query.Where(p => featuredIds.Contains(p.Id));
+    }
+
     if (!string.IsNullOrWhiteSpace(category))
     {
         var partCategories = new[]
         {
             "CPU", "Mainboard", "RAM", "Card màn hình", "SSD", "HDD", "Nguồn", "Case", "Vỏ Case", "Tản nhiệt CPU",
         };
-        query = query.Where(product =>
+        if (category == "HDD")
+        {
+            var disks = db.Database.SqlQueryRaw<Guid>("SELECT product_id AS \"Value\" FROM product_specifications WHERE specs->>'type' = 'HDD'");
+            query = query.Where(product => product.Category.Name == "HDD" || disks.Contains(product.Id));
+        }
+        else query = query.Where(product =>
+            ((category == "Case" || category == "Vỏ Case") && (product.Category.Name == "Case" || product.Category.Name == "Vỏ Case")) ||
             product.Category.Slug == category ||
             product.Category.Name == category ||
             (category == "Linh kiện PC" && Enumerable.Contains(partCategories, product.Category.Name)));
@@ -1026,9 +1099,27 @@ app.MapGet("/api/products", async (
         }
     }
 
+    object? facets = null;
+    if (browse == true)
+    {
+        var pricePoints = await query.Select(p => p.Price).Distinct().OrderBy(price => price).ToListAsync(cancellationToken);
+        if (minPrice.HasValue) query = query.Where(p => p.Price >= minPrice.Value);
+        if (maxPrice.HasValue) query = query.Where(p => p.Price <= maxPrice.Value);
+        var brandCounts = await query.Where(p => p.Brand != null && p.Brand != "").GroupBy(p => p.Brand)
+            .Select(g => new { value = g.Key, count = g.Count() }).OrderBy(x => x.value).ToListAsync(cancellationToken);
+        if (brands is { Length: > 0 }) query = query.Where(p => Enumerable.Contains(brands, p.Brand!));
+        facets = new { pricePoints, brandCounts };
+    }
     var total = await query.CountAsync(cancellationToken);
-    var entities = await query
-        .OrderByDescending(product => product.CreatedAt).ThenBy(product => product.Id)
+    currentPage = Math.Min(currentPage, Math.Max(1, (int)Math.Ceiling(total / (double)currentPageSize)));
+    var ordered = sort switch
+    {
+        "price-asc" => query.OrderBy(p => p.Price),
+        "price-desc" => query.OrderByDescending(p => p.Price),
+        "bestseller" => query.OrderByDescending(p => db.OrderItems.Where(i => i.ProductId == p.Id && i.Order.Status == OrderStatus.Delivered).Sum(i => (long?)i.Quantity) ?? 0),
+        _ => query.OrderByDescending(p => p.CreatedAt)
+    };
+    var entities = await ordered.ThenBy(p => p.Id)
         .Skip((currentPage - 1) * currentPageSize)
         .Take(currentPageSize)
         .ToListAsync(cancellationToken);
@@ -1039,7 +1130,7 @@ app.MapGet("/api/products", async (
         .Select(group => new { ProductId = group.Key, Units = group.Sum(line => (long)line.Quantity) })
         .ToDictionaryAsync(row => row.ProductId, row => row.Units, cancellationToken);
     var items = entities.Select(p => CatalogMapper.ToProductDto(p) with { SoldQuantity = sold.GetValueOrDefault(p.Id) }).ToList();
-    return Results.Ok(ApiResponse<object>.Ok(new { items, page = currentPage, pageSize = currentPageSize, total, totalPages = (int)Math.Ceiling(total / (double)currentPageSize) }));
+    return Results.Ok(ApiResponse<object>.Ok(new { items, facets, page = currentPage, pageSize = currentPageSize, total, totalPages = (int)Math.Ceiling(total / (double)currentPageSize) }));
 });
 
 app.MapGet("/api/products/{id}", async (string id, ApplicationDbContext db, CancellationToken cancellationToken) =>
@@ -1278,10 +1369,9 @@ app.MapPost("/api/orders", async (
     CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.CustomerName) ||
-        string.IsNullOrWhiteSpace(request.Phone) ||
+        (!IsValidVietnamPhone(request.Phone?.Trim().Replace(" ", "") ?? "")) ||
         string.IsNullOrWhiteSpace(request.Address) ||
         request.CustomerName.Trim().Length > 150 ||
-        request.Phone.Trim().Length > 30 ||
         request.Email?.Length > 254 ||
         (!string.IsNullOrWhiteSpace(request.Email) && !IsValidEmail(NormalizeEmail(request.Email))) ||
         request.Address.Trim().Length > 500 ||
@@ -1289,8 +1379,8 @@ app.MapPost("/api/orders", async (
         request.Items is null ||
         request.Items.Count is < 1 or > 100 ||
         request.Items.Any(item => item is null || string.IsNullOrWhiteSpace(item.ProductId) || item.Quantity < 1 || item.Quantity > 99) ||
-        request.PaymentMethod is not ("cod" or "bank" or "vnpay" or "vietqr" or "momo") ||
-        (request.PaymentMethod is ("momo" or "vietqr" or "vnpay") && !WalletPayments.Enabled(request.PaymentMethod,app.Configuration)) ||
+        request.PaymentMethod is not ("cod" or "bank" or "vietqr") ||
+        (request.PaymentMethod == "vietqr" && !VietQrPayments.Enabled(app.Configuration)) ||
         request.ShippingMethod is not (null or "standard" or "express" or "showroom" or "ghn") ||
         request.RequestId == Guid.Empty ||
         (!string.IsNullOrWhiteSpace(request.PromotionCode) && request.PromotionCode.Trim().Length > 50))
@@ -1301,6 +1391,10 @@ app.MapPost("/api/orders", async (
     var quantities = request.Items
         .GroupBy(item => item.ProductId)
         .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity));
+    if (quantities.Values.Any(q => q is < 1 or > 99))
+    {
+        return Results.BadRequest(ApiResponse<object>.Fail("Số lượng mỗi sản phẩm trong đơn hàng phải từ 1 đến 99."));
+    }
     var productIds = quantities.Keys.ToArray();
     await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
     var userId = GetUserId(principal);
@@ -1350,7 +1444,7 @@ app.MapPost("/api/orders", async (
         ShippingAddress = CatalogMapper.WriteShipping(new ShippingSnapshot
         {
             Name = request.CustomerName.Trim(),
-            Phone = request.Phone.Trim(),
+            Phone = request.Phone!.Trim().Replace(" ", ""),
             Email = request.Email?.Trim(),
             Address = request.Address.Trim(),
             Note = request.Note?.Trim(),
@@ -1423,8 +1517,6 @@ app.MapPost("/api/orders", async (
     order.FinalAmount = order.TotalAmount - order.DiscountAmount + order.ShippingFee;
     if (ghnShipment != null && request.PaymentMethod == "cod" && order.FinalAmount > 50000000)
         return Results.BadRequest(ApiResponse<object>.Fail("GHN thu hộ tối đa 50 triệu đồng. Vui lòng chọn thanh toán trước hoặc phương thức giao khác."));
-    if (request.PaymentMethod == "momo" && order.FinalAmount is < 1000 or > 50000000)
-        return Results.BadRequest(ApiResponse<object>.Fail("MoMo hỗ trợ đơn từ 1.000 đến 50.000.000 ₫. Vui lòng chọn phương thức khác."));
     if (order.FinalAmount > 0)
     {
         order.Payments.Add(new PaymentTransaction
@@ -1919,7 +2011,8 @@ app.MapPost("/api/staff/orders", async (
     var address = request.Address?.Trim();
     if (string.IsNullOrWhiteSpace(customerName) || string.IsNullOrWhiteSpace(phone) ||
         !IsValidVietnamPhone(phone) || string.IsNullOrWhiteSpace(address) ||
-        request.Items is null || request.Items.Count == 0)
+        request.PaymentMethod is not ("bank" or "vietqr" or "cod") || request.RequestId == Guid.Empty ||
+        request.Items is null || request.Items.Count is < 1 or > 100 || request.Items.Any(i => i is null || i.Quantity is < 1 or > 99))
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Vui lòng nhập đầy đủ họ tên, SĐT (10 số VN), địa chỉ và ít nhất 1 sản phẩm."));
     }
@@ -1933,8 +2026,15 @@ app.MapPost("/api/staff/orders", async (
         return Results.BadRequest(ApiResponse<object>.Fail("Danh sách sản phẩm không hợp lệ."));
     }
 
-    await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-    var slugs = quantities.Keys.ToArray();
+    var orderId = request.RequestId is Guid key
+        ? new Guid(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"counter:{GetUserId(principal)}:{key}"))[..16])
+        : Guid.NewGuid();
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({orderId.ToString()}, 0))", cancellationToken);
+    var existingOrder = await db.Orders.AsNoTracking().Include(o => o.Items).ThenInclude(i => i.Product)
+        .Include(o => o.Payments).Include(o => o.Voucher).SingleOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+    if (existingOrder != null) return Results.Ok(ApiResponse<StaffOrderDto>.Ok(ToStaffOrder(existingOrder)));
+    var slugs = quantities.Keys.Order(StringComparer.Ordinal).ToArray();
     var productsBySlug = await db.Products
         .Include(p => p.Category)
         .Where(p => Enumerable.Contains(slugs, p.Slug))
@@ -1961,7 +2061,7 @@ app.MapPost("/api/staff/orders", async (
     var now = DateTimeOffset.UtcNow;
     var order = new Order
     {
-        Id = Guid.NewGuid(),
+        Id = orderId,
         UserId = null,
         VoucherId = voucher?.Id,
         TotalAmount = pricing.Subtotal,
@@ -1981,10 +2081,14 @@ app.MapPost("/api/staff/orders", async (
         UpdatedAt = now,
     };
 
-    foreach (var (slug, qty) in quantities)
+    foreach (var slug in slugs)
     {
+        var qty = quantities[slug];
         var prod = productsBySlug[slug];
-        prod.DecreaseStock(qty);
+        var updated = await db.Products.Where(p => p.Id == prod.Id && p.IsActive && p.StockQuantity >= qty)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.StockQuantity, p => p.StockQuantity - qty), cancellationToken);
+        if (updated == 0) return Results.Conflict(ApiResponse<object>.Fail("Tồn kho vừa thay đổi. Vui lòng kiểm tra lại."));
+        await db.Entry(prod).ReloadAsync(cancellationToken);
         order.Items.Add(new OrderItem
         {
             Id = Guid.NewGuid(),
@@ -1996,9 +2100,7 @@ app.MapPost("/api/staff/orders", async (
         });
     }
 
-    var paymentMethodLabel = string.Equals(request.PaymentMethod, "bank", StringComparison.OrdinalIgnoreCase)
-        ? "Chuyển khoản ngân hàng QR"
-        : "COD - Thanh toán khi nhận hàng";
+    var paymentMethodLabel = request.PaymentMethod == "cod" ? "cod" : "vietqr";
     order.Payments.Add(new PaymentTransaction
     {
         Id = Guid.NewGuid(),
@@ -2615,38 +2717,63 @@ app.MapPost("/api/v1/admin/support/rma/create", async (
     CancellationToken cancellationToken) =>
 {
     var reason = request.Reason?.Trim();
-    if (string.IsNullOrWhiteSpace(reason) || request.ReturnItems is null || request.ReturnItems.Count == 0)
+    if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000 || request.ReturnItems is null || request.ReturnItems.Count is < 1 or > 100 ||
+        request.AssessmentResult is not ("Đủ điều kiện 1 đổi 1" or "Chuyển kỹ thuật kiểm tra" or "Từ chối do lỗi người dùng") ||
+        request.ResolutionOption is not ("Tạo đơn đổi mới 1-1" or "Hoàn tiền 100%" or "Gửi bảo hành hãng"))
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Vui lòng chọn ít nhất 1 sản phẩm lỗi và nhập lý do đổi trả RMA."));
     }
 
-    await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-    var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken);
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM orders WHERE id = {request.OrderId} FOR UPDATE", cancellationToken);
+    var order = await db.Orders.Include(o => o.Items).ThenInclude(i => i.Product).FirstOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken);
     if (order is null)
     {
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy đơn hàng liên quan để lập phiếu RMA."));
     }
 
     var now = DateTimeOffset.UtcNow;
-    var rmaCode = $"#RMA-{now:yyyy}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
-    var rma = new RmaRequest
+    if (order.Status != OrderStatus.Delivered)
+        return Results.Conflict(ApiResponse<object>.Fail("Chỉ thẩm định đổi trả cho đơn đã giao."));
+    if (request.TicketId is Guid linked && !await db.SupportTickets.AnyAsync(t => t.Id == linked && t.OrderId == order.Id, cancellationToken))
+        return Results.BadRequest(ApiResponse<object>.Fail("Phiếu hỗ trợ không thuộc đơn hàng."));
+    var lines = new List<OrderLineRequest>();
+    foreach (var key in request.ReturnItems.Distinct())
     {
-        Id = Guid.NewGuid(),
-        OrderId = order.Id,
-        ReturnItems = SpecJson.Of(new
+        var item = order.Items.FirstOrDefault(i => i.Product.Sku == key || $"{i.Product.Name} (SKU: {i.Product.Sku})" == key);
+        if (item == null) return Results.BadRequest(ApiResponse<object>.Fail("Sản phẩm đổi trả không thuộc đơn hàng."));
+        lines.Add(new(item.Product.Slug, item.Quantity));
+    }
+    var rma = await db.RmaRequests.Where(r => r.OrderId == order.Id && r.Status == "pending")
+        .OrderBy(r => r.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+    if (request.AssessmentResult == "Đủ điều kiện 1 đổi 1" && request.ResolutionOption == "Tạo đơn đổi mới 1-1"
+        && (rma?.CreatedAt ?? now) > order.UpdatedAt.AddDays(15))
+        return Results.BadRequest(ApiResponse<object>.Fail("Đã quá thời hạn đổi mới 15 ngày. Hãy kiểm tra phương án bảo hành."));
+    if (rma == null)
+    {
+        rma = new RmaRequest { Id = Guid.NewGuid(), OrderId = order.Id, RmaCode = OrderWorkflow.CreateRmaCode(),
+            CreatedAt = now, ReturnItems = "[]", Reason = reason, Status = "pending" };
+        db.RmaRequests.Add(rma);
+    }
+    else
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(rma.ReturnItems);
+        var root = document.RootElement;
+        if (root.ValueKind == System.Text.Json.JsonValueKind.Object) root = root.GetProperty("items");
+        foreach (var (line, index) in lines.ToArray().Select((line, index) => (line, index)))
         {
-            items = request.ReturnItems,
-            assessment = request.AssessmentResult,
-            resolution = request.ResolutionOption,
-            internalNotes = request.InternalNotes,
-        }),
-        Reason = reason,
-        Status = request.AssessmentResult.Contains("Từ chối", StringComparison.OrdinalIgnoreCase) ? "rejected" : "approved",
-        RmaCode = rmaCode,
-        CreatedAt = now,
-    };
-
-    db.RmaRequests.Add(rma);
+            var product = order.Items.First(i => i.Product.Slug == line.ProductId);
+            var allowed = root.EnumerateArray().Where(e => e.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                e.TryGetProperty("productId", out var id) && (id.GetString() == line.ProductId || id.GetString() == product.ProductId.ToString()))
+                .Select(e => e.GetProperty("quantity").GetInt32()).FirstOrDefault();
+            if (allowed < 1 || allowed > product.Quantity) return Results.BadRequest(ApiResponse<object>.Fail("Mặt hàng không thuộc yêu cầu đổi trả đang mở."));
+            lines[index] = new(line.ProductId, allowed);
+        }
+    }
+    var rmaCode = rma.RmaCode;
+    rma.ReturnItems = SpecJson.Of(new { items = lines, assessment = request.AssessmentResult, resolution = request.ResolutionOption, internalNotes = request.InternalNotes });
+    rma.Reason = reason;
+    rma.Status = request.AssessmentResult switch { "Từ chối do lỗi người dùng" => "rejected", "Chuyển kỹ thuật kiểm tra" => "pending", _ => "approved" };
     if (rma.Status == "approved") order.MarkReturnProcessing();
 
     if (request.TicketId is Guid tid)
@@ -2663,7 +2790,7 @@ app.MapPost("/api/v1/admin/support/rma/create", async (
 
     db.SystemAuditLogs.Add(AuditTrail.Write(
         TryGetUserId(principal),
-        $"Tạo phiếu RMA {rmaCode} cho đơn #DH{order.Id.ToString("N")[..8].ToUpperInvariant()} -> RETURN_PROCESSING",
+        $"Tạo phiếu RMA {rmaCode} cho đơn #DH{order.Id.ToString("N")[..8].ToUpperInvariant()} -> {order.Status}",
         null));
 
     await db.SaveChangesAsync(cancellationToken);
@@ -3589,6 +3716,7 @@ app.MapPost("/api/v1/admin/system/backup", async (
     var fileName = $"pcstore_db_{now:yyyyMMdd_HHmmss}_{id:N}.dump";
     var backupDir = Path.Combine(app.Environment.ContentRootPath, "backups");
     var fullPath = Path.Combine(backupDir, fileName);
+    var archivePath = Path.ChangeExtension(fullPath, ".zip");
     var completed = false;
     try
     {
@@ -3626,6 +3754,16 @@ app.MapPost("/api/v1/admin/system/backup", async (
             throw new InvalidOperationException($"pg_dump kết thúc với mã {process.ExitCode}.");
         }
 
+        using (var archive = System.IO.Compression.ZipFile.Open(archivePath, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(archive, fullPath, "database.dump", System.IO.Compression.CompressionLevel.NoCompression);
+            var photos = ProductPhotos.DirectoryPath(app.Environment, app.Configuration);
+            if (Directory.Exists(photos))
+                foreach (var photo in Directory.EnumerateFiles(photos).Where(path => !path.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
+                    System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(archive, photo, "uploads/products/" + Path.GetFileName(photo), System.IO.Compression.CompressionLevel.NoCompression);
+        }
+        file = new FileInfo(archivePath);
+        fileName = file.Name;
         var backup = new SystemBackup
         {
             Id = id, FileName = fileName, FileSize = file.Length,
@@ -3651,7 +3789,8 @@ app.MapPost("/api/v1/admin/system/backup", async (
     }
     finally
     {
-        if (!completed && File.Exists(fullPath)) File.Delete(fullPath);
+        File.Delete(fullPath);
+        if (!completed) File.Delete(archivePath);
     }
 }).RequireAuthorization(policy => policy.RequireRole("Admin"));
 
@@ -3672,7 +3811,7 @@ app.MapGet("/api/v1/admin/system/backups/{id:guid}/download", async (
     }
     var stream = File.OpenRead(fullPath);
     var signature = new byte[5];
-    if (stream.Read(signature) != signature.Length || !signature.AsSpan().SequenceEqual("PGDMP"u8))
+    if (stream.Read(signature) != signature.Length || !(signature.AsSpan().SequenceEqual("PGDMP"u8) || (backup.FileName.EndsWith(".zip") && signature.AsSpan(0,4).SequenceEqual("PK\x03\x04"u8))))
     {
         await stream.DisposeAsync();
         return Results.Conflict(ApiResponse<object>.Fail("Tệp này không phải bản sao lưu PostgreSQL có thể khôi phục."));
@@ -3759,7 +3898,10 @@ app.MapPost("/api/ai/chat", async (
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy hội thoại này."));
     }
 
-    var (reply, suggestions) = await BuildChatAnswerAsync(message, db, cancellationToken);
+    var catalog = await LoadAiCatalog(db, cancellationToken);
+    var outcome = await ConsultStore(message, [], catalog, [], db, app.Configuration, cancellationToken);
+    var reply = string.Join("\n", new[] { outcome.Reply, outcome.Analysis }.Where(part => !string.IsNullOrWhiteSpace(part)));
+    var suggestions = outcome.SelectedProducts;
     var log = new AIConsultLog
     {
         Id = Guid.NewGuid(),
@@ -3798,7 +3940,7 @@ app.MapPost("/api/v1/ai/consult", async (
         .TakeLast(4).Select(item => item[..Math.Min(1000,item.Length)]).ToArray();
     var previousIds = (request.PreviousProductIds ?? []).Take(9).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var previous = activeInStock.Where(p => previousIds.Contains(p.Slug)).ToList();
-    var outcome = await ConsultStore(prompt, recent, activeInStock, previous, db, app.Configuration, cancellationToken);
+    var outcome = await ConsultStore(prompt, recent, activeInStock, previous, db, app.Configuration, cancellationToken, lastAnswer: request.LastAnswer?[..Math.Min(request.LastAnswer.Length, 2400)]);
 
     var log = new AIConsultLog
     {
@@ -3826,9 +3968,98 @@ app.MapPost("/api/v1/ai/consult", async (
     return Results.Ok(ApiResponse<AiConsultResponse>.Ok(response));
 }).RequireRateLimiting("chat");
 
+app.MapPost("/api/v1/ai/consult/stream", async (
+    AiStreamConsultRequest request,
+    ClaimsPrincipal principal,
+    ApplicationDbContext db,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    var prompt = request.PromptText?.Trim();
+    if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > 1000)
+    {
+        httpContext.Response.StatusCode = 400;
+        await httpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Fail("Vui lòng nhập nội dung tư vấn (1 đến 1000 ký tự)."), cancellationToken);
+        return;
+    }
+
+    httpContext.Response.Headers.ContentType = "text/event-stream; charset=utf-8";
+    httpContext.Response.Headers.CacheControl = "no-cache";
+    httpContext.Response.Headers["X-Accel-Buffering"] = "no";
+
+    var sseJson = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+    async Task EmitEvent(string evt, string dataJson)
+    {
+        await httpContext.Response.WriteAsync($"event: {evt}\ndata: {dataJson}\n\n", cancellationToken);
+        await httpContext.Response.Body.FlushAsync(cancellationToken);
+    }
+
+    var userId = principal.IsInRole("Customer") ? TryGetUserId(principal) : null;
+    var sessionId = userId.HasValue
+        ? $"u:{userId.Value:N}"
+        : (string.IsNullOrWhiteSpace(request.SessionId) ? $"g:{Guid.NewGuid():N}" : $"g:{request.SessionId.Trim()}");
+    var activeInStock = await LoadAiCatalog(db, cancellationToken);
+    var recent = (request.RecentMessages ?? []).Where(item => !string.IsNullOrWhiteSpace(item))
+        .TakeLast(4).Select(item => item[..Math.Min(1000, item.Length)]).ToArray();
+
+    var result = await SalesAgentService.RunAsync(
+        prompt,
+        sessionId,
+        userId,
+        activeInStock,
+        recent,
+        request.PreviousProductIds ?? [],
+        (request.CartProductIds ?? []).Take(99).ToArray(),
+        request.LastAnswer?[..Math.Min(request.LastAnswer.Length, 2400)],
+        db,
+        app.Configuration,
+        EmitEvent,
+        cancellationToken);
+
+    var log = new AIConsultLog
+    {
+        Id = Guid.NewGuid(),
+        UserId = userId,
+        PromptText = prompt,
+        AiResponseText = result.Reply,
+        CreatedAt = DateTimeOffset.UtcNow,
+    };
+    db.AiConsultLogs.Add(log);
+    await db.SaveChangesAsync(cancellationToken);
+
+    var buildPayload = result.BuildOutcome is { SelectedProducts.Count: > 0 } bo
+        ? new
+        {
+            title = bo.BuildTitle ?? "Cấu hình PC AI đề xuất",
+            totalPrice = bo.TotalPrice,
+            totalTdp = bo.TotalTdp,
+            recommendedPsuWatt = bo.RecommendedPsuWatt,
+            isCompatible = bo.IsCompatible,
+            compatibilitySummary = bo.CompatibilitySummary,
+            analysis = bo.Analysis,
+            products = bo.SelectedProducts.Select(CatalogMapper.ToProductDto).ToList()
+        }
+        : null;
+
+    var finalPayload = new
+    {
+        consultLogId = log.Id,
+        reply = result.Reply,
+        products = result.FoundProducts,
+        build = buildPayload,
+        cartAdded = result.CartAddedProducts,
+        orderStatus = result.OrderCard,
+        toolsUsed = result.ToolsUsed
+    };
+
+    await EmitEvent("payload", System.Text.Json.JsonSerializer.Serialize(finalPayload, sseJson));
+    await EmitEvent("done", "{}");
+}).RequireRateLimiting("chat");
+
 app.MapPatch("/api/v1/ai/logs/{id:guid}/rate", async (
     Guid id,
     RateAiLogRequest request,
+    ClaimsPrincipal principal,
     ApplicationDbContext db,
     CancellationToken cancellationToken) =>
 {
@@ -3843,10 +4074,16 @@ app.MapPatch("/api/v1/ai/logs/{id:guid}/rate", async (
         return Results.NotFound(ApiResponse<object>.Fail("Không tìm thấy phiên tư vấn AI."));
     }
 
+    var callerId = TryGetUserId(principal);
+    if (log.UserId.HasValue && log.UserId != callerId)
+    {
+        return Results.Forbid();
+    }
+
     log.UserRating = request.Rating;
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<object>.Ok(new { id = log.Id, rating = log.UserRating }, "Cảm ơn bạn đã đánh giá phản hồi của AI."));
-});
+}).RequireRateLimiting("chat");
 
 app.MapPost("/api/v1/cart/items-bulk", async (
     BulkCartItemsRequest request,
@@ -4139,7 +4376,7 @@ app.MapPost("/api/ai/build", async (
     var available = await LoadAiCatalog(db, cancellationToken);
     var clauses = AiConsultantService.SplitRequirements(request.Requirements ?? "");
     var budget = AiConsultantService.BuilderBudget(request.Budget, request.Requirements ?? "");
-    var plan = string.IsNullOrWhiteSpace(clauses.Required) ? null :
+    var plan = string.IsNullOrWhiteSpace(clauses.Required) || BuildPreferences.UnverifiedDetail(clauses.Required) is null ? null :
         await CatalogConversation.Interpret(clauses.Required, [], available, true, app.Configuration, cancellationToken);
     if (plan?.Intent is "answer" or "clarify") return Results.UnprocessableEntity(ApiResponse<object>.Fail(plan.Answer!));
     var recommendation = AiConsultantService.SuggestBuild(request.Purpose, budget, available,
@@ -4241,13 +4478,18 @@ app.MapPost("/api/me/cart/items", async (OrderLineRequest request, ClaimsPrincip
     return Results.Ok(ApiResponse<object>.Ok(new { cart.Id }, "Đã cập nhật giỏ hàng."));
 }).RequireAuthorization();
 
-app.MapPost("/api/me/addresses", async (UserAddress request, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
+app.MapPost("/api/me/addresses", async (UpsertUserAddressRequest request, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
 {
-    if (string.IsNullOrWhiteSpace(request.RecipientName) || string.IsNullOrWhiteSpace(request.Phone) ||
-        string.IsNullOrWhiteSpace(request.Province) || string.IsNullOrWhiteSpace(request.District) ||
-        string.IsNullOrWhiteSpace(request.AddressDetail))
+    var recipient = request.RecipientName?.Trim();
+    var phone = request.Phone?.Trim();
+    var province = request.Province?.Trim();
+    var district = request.District?.Trim();
+    var detail = request.AddressDetail?.Trim();
+    if (string.IsNullOrWhiteSpace(recipient) || string.IsNullOrWhiteSpace(phone) ||
+        string.IsNullOrWhiteSpace(province) || string.IsNullOrWhiteSpace(district) ||
+        string.IsNullOrWhiteSpace(detail) || phone.Length > 20 || detail.Length > 300)
     {
-        return Results.BadRequest(ApiResponse<object>.Fail("Địa chỉ giao hàng chưa đủ thông tin."));
+        return Results.BadRequest(ApiResponse<object>.Fail("Địa chỉ giao hàng chưa đủ hoặc vượt quá độ dài cho phép."));
     }
     var userId = GetUserId(principal);
     if (request.IsDefault)
@@ -4255,65 +4497,111 @@ app.MapPost("/api/me/addresses", async (UserAddress request, ClaimsPrincipal pri
         var current = await db.UserAddresses.Where(address => address.UserId == userId && address.IsDefault).ToListAsync(cancellationToken);
         current.ForEach(address => address.IsDefault = false);
     }
-    request.Id = Guid.NewGuid();
-    request.UserId = userId;
-    request.CreatedAt = DateTimeOffset.UtcNow;
-    db.UserAddresses.Add(request);
+    var entity = new UserAddress
+    {
+        Id = Guid.NewGuid(),
+        UserId = userId,
+        RecipientName = recipient,
+        Phone = phone,
+        Province = province,
+        District = district,
+        AddressDetail = detail,
+        IsDefault = request.IsDefault,
+        CreatedAt = DateTimeOffset.UtcNow,
+    };
+    db.UserAddresses.Add(entity);
     await db.SaveChangesAsync(cancellationToken);
-    return Results.Created($"/api/me/addresses/{request.Id}", ApiResponse<object>.Ok(new { request.Id }, "Đã lưu địa chỉ."));
+    return Results.Created($"/api/me/addresses/{entity.Id}", ApiResponse<object>.Ok(new { entity.Id }, "Đã lưu địa chỉ."));
 }).RequireAuthorization();
 
-app.MapPost("/api/me/orders/{id:guid}/returns", async (Guid id, CancelCustomerOrderRequest request, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
+app.MapGet("/api/me/orders/{id:guid}/returns", async (Guid id, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
+{
+    var userId = GetUserId(principal);
+    var records = await db.RmaRequests.AsNoTracking()
+        .Where(r => r.OrderId == id && r.Order.UserId == userId)
+        .OrderByDescending(r => r.CreatedAt)
+        .Select(r => new { r.Id, r.RmaCode, r.Status, r.CreatedAt })
+        .ToListAsync(cancellationToken);
+    return Results.Ok(ApiResponse<object>.Ok(records));
+}).RequireAuthorization();
+
+app.MapPost("/api/me/orders/{id:guid}/returns", async (Guid id, CustomerReturnRequest request, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
 {
     var reason = request.Reason?.Trim();
-    if (string.IsNullOrWhiteSpace(reason))
-    {
-        return Results.BadRequest(ApiResponse<object>.Fail("Vui lòng nhập lý do đổi trả."));
-    }
+    if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000 || request.Items is not { Count: > 0 and <= 100 } lines ||
+        lines.Any(i => i == null || i.Quantity < 1) || lines.DistinctBy(i => i.ProductId).Count() != lines.Count)
+        return Results.BadRequest(ApiResponse<object>.Fail("Chọn sản phẩm, số lượng và nhập lý do đổi trả."));
     var userId = GetUserId(principal);
-    var order = await db.Orders.Include(item => item.Items).FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
-    if (order is null || order.Status != OrderStatus.Delivered)
-    {
-        return Results.BadRequest(ApiResponse<object>.Fail("Chỉ đơn đã giao mới có thể tạo yêu cầu đổi trả."));
-    }
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM orders WHERE id = {id} AND user_id = {userId} FOR UPDATE", cancellationToken);
+    var order = await db.Orders.Include(o => o.Items).ThenInclude(i => i.Product).FirstOrDefaultAsync(o => o.Id == id && o.UserId == userId, cancellationToken);
+    if (order?.Status != OrderStatus.Delivered || DateTimeOffset.UtcNow > order.UpdatedAt.AddDays(15))
+        return Results.BadRequest(ApiResponse<object>.Fail("Đổi trả áp dụng trong 15 ngày kể từ khi giao. Bạn vẫn có thể liên hệ bảo hành."));
+    if (lines.Any(line => !order.Items.Any(i => i.Product.Slug == line.ProductId && line.Quantity <= i.Quantity)))
+        return Results.BadRequest(ApiResponse<object>.Fail("Sản phẩm hoặc số lượng không khớp đơn đã mua."));
+    if (await db.RmaRequests.AnyAsync(r => r.OrderId == id && r.Status == "pending", cancellationToken))
+        return Results.Conflict(ApiResponse<object>.Fail("Đơn hàng đã có yêu cầu đổi trả đang xử lý."));
     var rma = new RmaRequest
     {
         Id = Guid.NewGuid(),
         OrderId = order.Id,
-        ReturnItems = SpecJson.Of(order.Items.Select(item => new { item.ProductId, item.Quantity })),
+        ReturnItems = SpecJson.Of(lines),
         Reason = reason,
         Status = "pending",
         RmaCode = OrderWorkflow.CreateRmaCode(),
         CreatedAt = DateTimeOffset.UtcNow,
     };
     db.RmaRequests.Add(rma);
+    var ticket = new SupportTicket { Id = Guid.NewGuid(), UserId = userId, OrderId = id, IssueType = "Đổi trả sản phẩm",
+        CreatedAt = rma.CreatedAt, UpdatedAt = rma.CreatedAt };
+    db.SupportTickets.Add(ticket);
+    db.SupportMessages.Add(new SupportMessage { Id = Guid.NewGuid(), TicketId = ticket.Id, SenderId = userId,
+        Message = $"{rma.RmaCode}: {reason}\n{string.Join(", ", lines.Select(line => $"{line.ProductId} × {line.Quantity}"))}", SentAt = rma.CreatedAt });
     await db.SaveChangesAsync(cancellationToken);
-    return Results.Created($"/api/me/returns/{rma.Id}", ApiResponse<object>.Ok(new { rma.Id, rma.RmaCode, rma.Status }, "Đã tạo yêu cầu đổi trả."));
+    await transaction.CommitAsync(cancellationToken);
+    return Results.Created($"/api/me/orders/{id}/returns", ApiResponse<object>.Ok(new { rma.Id, rma.RmaCode, rma.Status }, "Đã tạo yêu cầu đổi trả."));
 }).RequireAuthorization();
 
-app.MapPost("/api/me/tickets", async (SupportTicket request, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
+app.MapPost("/api/me/tickets", async (CreateSupportTicketV1Request request, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
 {
-    if (string.IsNullOrWhiteSpace(request.IssueType))
+    var issueType = request.IssueType?.Trim();
+    if (string.IsNullOrWhiteSpace(issueType) || issueType.Length > 150)
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Vui lòng chọn loại vấn đề cần hỗ trợ."));
     }
     var userId = GetUserId(principal);
-    request.Id = Guid.NewGuid();
-    request.UserId = userId;
-    request.Status = TicketStatus.Open;
-    request.CreatedAt = DateTimeOffset.UtcNow;
-    request.UpdatedAt = request.CreatedAt;
-    request.Messages.Add(new SupportMessage
+    Guid? validatedOrderId = null;
+    if (request.OrderId.HasValue)
+    {
+        var ownsOrder = await db.Orders.AsNoTracking()
+            .AnyAsync(o => o.Id == request.OrderId.Value && o.UserId == userId, cancellationToken);
+        if (!ownsOrder)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("Đơn hàng không thuộc tài khoản hiện tại."));
+        }
+        validatedOrderId = request.OrderId.Value;
+    }
+    var now = DateTimeOffset.UtcNow;
+    var ticket = new SupportTicket
+    {
+        Id = Guid.NewGuid(),
+        UserId = userId,
+        OrderId = validatedOrderId,
+        IssueType = issueType,
+        Status = TicketStatus.Open,
+        CreatedAt = now,
+        UpdatedAt = now,
+    };
+    ticket.Messages.Add(new SupportMessage
     {
         Id = Guid.NewGuid(),
         SenderId = userId,
-        Message = string.IsNullOrWhiteSpace(request.ResolutionNotes) ? request.IssueType : request.ResolutionNotes,
-        SentAt = request.CreatedAt,
+        Message = string.IsNullOrWhiteSpace(request.Message) ? issueType : request.Message.Trim()[..Math.Min(2000, request.Message.Trim().Length)],
+        SentAt = now,
     });
-    request.ResolutionNotes = null;
-    db.SupportTickets.Add(request);
+    db.SupportTickets.Add(ticket);
     await db.SaveChangesAsync(cancellationToken);
-    return Results.Created($"/api/me/tickets/{request.Id}", ApiResponse<object>.Ok(new { request.Id, status = request.Status.ToString() }, "Đã mở phiếu hỗ trợ."));
+    return Results.Created($"/api/me/tickets/{ticket.Id}", ApiResponse<object>.Ok(new { ticket.Id, status = ticket.Status.ToString() }, "Đã mở phiếu hỗ trợ."));
 }).RequireAuthorization();
 
 app.MapPost("/api/compatibility/check", async (BuildCheckRequest request, ApplicationDbContext db, CancellationToken cancellationToken) =>
@@ -4329,7 +4617,7 @@ app.MapPost("/api/compatibility/check", async (BuildCheckRequest request, Applic
 app.Run();
 
 static async Task<AiConsultOutcome> ConsultStore(string prompt, string[] recent, List<Product> catalog,
-    List<Product> previous, ApplicationDbContext db, IConfiguration config, CancellationToken token, string? scenario = null)
+    List<Product> previous, ApplicationDbContext db, IConfiguration config, CancellationToken token, string? scenario = null, string? lastAnswer = null)
 {
     var text = prompt.ToLowerInvariant();
     if (ContainsAny(text, "bảo hành", "giao hàng", "vận chuyển", "phí ship", "voucher", "khuyến mãi")
@@ -4338,24 +4626,62 @@ static async Task<AiConsultOutcome> ConsultStore(string prompt, string[] recent,
         var (reply, _) = await BuildChatAnswerAsync(prompt, db, token);
         return AiConsultantService.Answer(reply);
     }
+    if (CatalogConversation.ExplainSelection(prompt, previous, lastAnswer) is { } explanation) return AiConsultantService.Answer(explanation);
     var context = BuildPreferences.Fold(string.Join(" ", recent.Append(prompt)));
     scenario ??= ContainsAny(context, "render", "do hoa", "blender", "premiere") ? "graphics"
         : ContainsAny(context, "van phong", "office", "hoc tap") ? "office" : "gaming";
     var profile = await db.AiPromptConfigs.AsNoTracking().FirstOrDefaultAsync(p => p.IsActive && p.ScenarioType == scenario, token);
     var relevant = await CatalogRetrieval.FindAsync(db, prompt, token);
+    var explicitBuild = AiConsultantService.IsBuildTurn(prompt, recent);
+    if (explicitBuild && BuildPreferences.UnverifiedDetail(prompt) is null)
+        return AiConsultantService.Consult(prompt, catalog, recent, null, relevant);
+    if (CatalogConversation.OfflineAnswer(prompt, catalog, previous) is { } comparison && BuildPreferences.Fold(prompt).Contains("so sanh"))
+        return AiConsultantService.Answer(comparison);
     var plan = await CatalogConversation.Interpret(prompt, recent, catalog, false, config, token,
         previous.Select(p => p.Slug).ToArray(),
-        relevant.Join(catalog, id => id, p => p.Id, (_, p) => p.Slug).ToArray(), profile);
-    if (plan?.Intent is "answer" or "clarify") return AiConsultantService.Answer(plan.Answer!);
-    return plan?.Intent == "build" || AiConsultantService.IsBuildRequest(prompt)
-        ? AiConsultantService.Consult(prompt, catalog, recent, plan?.Filters, relevant)
-        : AiConsultantService.Answer(CatalogConversation.OfflineAnswer(prompt, catalog, previous));
+        relevant.Join(catalog, id => id, p => p.Id, (_, p) => p.Slug).ToArray(), profile, lastAnswer);
+
+    if (plan?.Intent == "clarify") return AiConsultantService.Answer(plan.Answer!);
+    if (plan?.Intent == "build" || explicitBuild)
+        return AiConsultantService.Consult(prompt, catalog, recent, plan?.Intent == "build" ? plan.Filters : null, relevant);
+    if (plan?.Intent == "answer") return AiConsultantService.Answer(plan.Answer!);
+    var answer = CatalogConversation.OfflineAnswer(prompt, catalog, previous);
+    if (answer is null)
+    {
+        var matches = relevant.Take(4).Join(catalog, id => id, p => p.Id, (_, p) => p);
+        answer = await LocalChat.Answer(prompt, recent, lastAnswer, matches, previous, config, token);
+    }
+    return AiConsultantService.Answer(answer ?? "Mô hình hội thoại hiện chưa phản hồi. Bạn có thể gửi lại câu hỏi hoặc nhập tên hai linh kiện để so sánh theo danh mục.");
 }
 
-static Task<List<Product>> LoadAiCatalog(ApplicationDbContext db, CancellationToken token) =>
-    db.Products.AsNoTracking().Include(p => p.Category).Include(p => p.Specification).Include(p => p.Images)
+static async Task<List<Product>> LoadAiCatalog(ApplicationDbContext db, CancellationToken token)
+{
+    var cache = SalesAgentService.SharedCatalogCache;
+    if (cache.TryGetValue("active_in_stock", out List<Product>? cached) && cached is not null)
+    {
+        return cached;
+    }
+    var list = await db.Products.AsNoTracking().Include(p => p.Category).Include(p => p.Specification).Include(p => p.Images)
         .Include(p => p.Cpu).Include(p => p.Gpu).Include(p => p.Mainboard).Include(p => p.Ram).Include(p => p.Ssd)
-        .AsSplitQuery().Where(p => p.IsActive && p.StockQuantity > 0).ToListAsync(token);
+        .AsSplitQuery().Where(p => p.IsActive).ToListAsync(token);
+    using var entry = cache.CreateEntry("active_in_stock");
+    entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(45);
+    entry.Size = 1;
+    entry.Value = list;
+    return list;
+}
+
+static bool IsSafeHttpOrRelativeUrl(string? url)
+{
+    if (string.IsNullOrWhiteSpace(url)) return false;
+    var trimmed = url.Trim();
+    if (trimmed.StartsWith("/", StringComparison.Ordinal) && !trimmed.StartsWith("//", StringComparison.Ordinal))
+    {
+        return true;
+    }
+    return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+}
 
 static string? ValidateAdminProduct(
     string? categoryId,
@@ -4376,7 +4702,7 @@ static string? ValidateAdminProduct(
         !Guid.TryParse(categoryId, out _) ||
         string.IsNullOrWhiteSpace(type) || type.Trim().Length > 50 ||
         string.IsNullOrWhiteSpace(name) || name.Trim().Length > 240 ||
-        string.IsNullOrWhiteSpace(image) || (!ProductPhotos.IsUpload(image) && image.Trim().Length > 1000) ||
+        string.IsNullOrWhiteSpace(image) || (!ProductPhotos.IsUpload(image) && (image.Trim().Length > 1000 || !IsSafeHttpOrRelativeUrl(image))) ||
         price < 0 || oldPrice < 0 || rating is < 0 or > 5 || decimal.Round(rating, 1) != rating ||
         reviews < 0 || (badge?.Trim().Length ?? 0) > 40 ||
         (description?.Trim().Length ?? 0) > 2000 || inStock < 0 ||
@@ -4459,6 +4785,7 @@ static CustomerOrderDto ToCustomerOrder(Order order)
     var paymentMethod = latestPayment?.PaymentMethod ?? "COD";
     var paymentStatus = latestPayment?.Status.ToLowerInvariant() switch
     {
+        "success" when order.Status == OrderStatus.Cancelled => "Chờ đối soát hoàn tiền",
         "paid" or "success" => "Đã thanh toán",
         "refunded" => "Đã hoàn tiền",
         "failed" => "Thanh toán thất bại",
@@ -4550,7 +4877,7 @@ static StaffOrderDto ToStaffOrder(Order order)
         shipping.Email,
         shipping.Ghn?.FullAddress(shipping.Address) ?? shipping.Address,
         shipping.Note,
-        order.Payments.OrderByDescending(payment => payment.PaidAt ?? DateTimeOffset.MinValue).FirstOrDefault()?.PaymentMethod ?? "COD",
+        order.Payments.OrderByDescending(payment => payment.PaidAt ?? DateTimeOffset.MinValue).FirstOrDefault()?.PaymentMethod switch { "Chuyển khoản ngân hàng QR" or "bank" => "vietqr", var method => method ?? "COD" },
         order.CancelReason,
         order.Items.Select(item => new StaffOrderItemDto(
             item.Product.Slug,
@@ -4559,7 +4886,7 @@ static StaffOrderDto ToStaffOrder(Order order)
             CatalogMapper.DecimalToLong(item.UnitPrice),
             item.Quantity,
             item.Product.StockQuantity)).ToList(),
-        shipping.Method, order.Payments.OrderByDescending(p => p.PaidAt).FirstOrDefault()?.Status, WalletPayments.TransferMemo(order.Id), order.TrackingCode,
+        shipping.Method, order.Payments.OrderByDescending(p => p.PaidAt).FirstOrDefault()?.Status, VietQrPayments.TransferMemo(order.Id), order.TrackingCode,
         shipping.Ghn is { Items.Count: > 0 } parcel ? $"{parcel.Weight:N0} g · {parcel.Length} × {parcel.Width} × {parcel.Height} cm" : null);
 }
 
@@ -4820,6 +5147,9 @@ static async Task<string?> SendAccountCodeAsync(
         return null;
     }
 }
+
+static bool IsIssuedRefreshToken(string value) => value.Length == 64 && value.All(char.IsAsciiHexDigit);
+static string DigestRefreshToken(string value) => "s256:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
 static void SetRefreshTokenCookie(HttpContext httpContext, string refreshToken, DateTimeOffset expiresAt)
 {

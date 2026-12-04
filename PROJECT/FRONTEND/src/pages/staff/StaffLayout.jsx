@@ -15,12 +15,15 @@ export function useStaffWorkspace() {
 
 function getCurrentStaffUser() {
   try {
-    const raw = sessionStorage.getItem("nova-auth-user");
-    const parsed = raw ? JSON.parse(raw) : null;
-    const role = (sessionStorage.getItem("nova-role") || parsed?.role || "Staff").toLowerCase();
+    const profileRaw = localStorage.getItem("nova-profile");
+    const profile = profileRaw ? JSON.parse(profileRaw) : null;
+    const rawUser = sessionStorage.getItem("nova-auth-user") || "";
+    const parsedUser = rawUser.trim().startsWith("{") ? JSON.parse(rawUser) : null;
+    const email = parsedUser?.email || profile?.email || (rawUser.includes("@") ? rawUser : "");
+    const role = (sessionStorage.getItem("nova-auth-role") || sessionStorage.getItem("nova-role") || parsedUser?.role || "staff").toLowerCase();
     return {
-      fullName: parsed?.fullName || "Nhân viên PCSTORE",
-      email: parsed?.email || "",
+      fullName: profile?.fullName || parsedUser?.fullName || email.split("@")[0] || "Nhân viên PCSTORE",
+      email,
       role,
       roleLabel:
         role === "admin" ? "Quản trị viên" : role === "manager" ? "Quản lý" : "Nhân viên",
@@ -123,8 +126,9 @@ export function StaffLayout() {
     }
     sessionStorage.removeItem("nova-access-token");
     sessionStorage.removeItem("nova-auth-user");
+    sessionStorage.removeItem("nova-auth-role");
     sessionStorage.removeItem("nova-role");
-    window.dispatchEvent(new Event("nova-auth-change"));
+    window.dispatchEvent(new Event("nova-auth-changed"));
     navigate("/login", { replace: true });
   }
 

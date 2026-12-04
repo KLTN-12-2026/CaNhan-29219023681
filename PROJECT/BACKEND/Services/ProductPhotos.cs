@@ -12,7 +12,7 @@ public static class ProductPhotos
         ["image/jpeg"] = "jpg", ["image/png"] = "png", ["image/webp"] = "webp"
     };
 
-    private static string DirectoryPath(IWebHostEnvironment env, IConfiguration config) =>
+    internal static string DirectoryPath(IWebHostEnvironment env, IConfiguration config) =>
         Path.GetFullPath(config["ProductPhotos:Directory"] ?? Path.Combine(env.ContentRootPath, "..", "DATABASE", "uploads", "products"));
 
     public static bool IsUpload(string? image) => image?.StartsWith("data:", StringComparison.OrdinalIgnoreCase) == true;

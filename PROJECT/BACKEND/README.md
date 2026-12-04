@@ -29,7 +29,6 @@ Khung chat và AI Builder dùng chung bộ chọn linh kiện. Ví dụ, gửi �
 ## Cấu hình giao nhận và thanh toán
 
 - Bốn biến `Shipping__Local__Standard`, `Shipping__Local__Express`, `Shipping__National__Standard`, `Shipping__National__Express` quy định phí bằng đồng. Mặc định TP. Hồ Chí Minh là 25.000/50.000, các tỉnh khác là 45.000/90.000. Với địa chỉ nhập tay, ghi tỉnh/thành phố sau dấu phẩy cuối cùng. Showroom miễn phí.
-- Điền `Vnpay__Terminal`, `Vnpay__Secret` và `Vnpay__ReturnUrl` (URL trang `/checkout` của cửa hàng). Đăng ký URL IPN công khai `/api/payments/vnpay/ipn` với VNPAY. Mặc định dùng sandbox. Đặt `Vnpay__Production=true` cùng thông tin merchant thật khi phát hành. Máy chủ xác minh IPN và số tiền trước khi ghi nhận thanh toán. Mỗi đường dẫn trả tiền có hiệu lực 15 phút từ lúc tạo đơn. Với đơn hết hạn hoặc cần hoàn tiền, nhân viên đối soát với cổng trước khi xử lý kho.
 ### Giao Hàng Nhanh
 
 Cấu hình `Ghn__Token` và `Ghn__ShopId` của cùng cửa hàng trên máy chủ. GHN lấy địa chỉ gửi hàng từ hồ sơ Shop ID. Mặc định dùng môi trường thử nghiệm. Khi chạy thật, dùng thông tin production và đặt `Ghn__Production=true`. [Hướng dẫn lấy token GHN](https://developer.ghn.vn/vi/docs/token/get-token)
@@ -38,8 +37,7 @@ Khách chọn GHN, nhập số nhà và tên đường, chọn tỉnh/thành và
 
 Khối lượng và kích thước mặc định là ước tính theo nhóm sản phẩm. Thay bằng số đo sau đóng gói trước khi giao thực tế. Cấu hình theo SKU qua `Ghn:Products:<SKU>:Weight` (gram), `Length`, `Width`, `Height` (cm), hoặc theo nhóm qua `Ghn:Packages:<nhóm>`. Các nhóm gồm PC, Case, Monitor, VGA, PSU và Default. Đơn được tính như một kiện, lấy cạnh dài/rộng lớn nhất và cộng chiều cao từng món. Giá trị khai bảo hiểm tối đa 5 triệu đồng. Kiện vượt giới hạn được báo tại checkout.
 
-### VietQR và MoMo
+### VietQR
 
 Trang đặt hàng cho biết phương thức nào cửa hàng đã mở. Khách có thể thanh toán ngay sau khi đặt hoặc mở lại từ chi tiết đơn.
 - **VietQR** dùng `VietQr__BankBin` (BIN ngân hàng 6 chữ số), `VietQr__AccountNo` là hai thông tin bắt buộc. Có thể thêm tên ngân hàng `VietQr__BankName` và tên chủ tài khoản `VietQr__AccountName`. Mã QR gắn với số tiền và nội dung riêng của từng đơn. Sau khi thấy tiền vào tài khoản, nhân viên mở chi tiết đơn, đối chiếu nội dung và nhập số tiền thực nhận cùng mã trên sao kê. Hệ thống kiểm tra số tiền, chống dùng lại cùng mã và ghi nhật ký người xác nhận.
-- **MoMo** dùng `Momo__PartnerCode`, `Momo__AccessKey`, `Momo__SecretKey`, `Momo__ReturnUrl` (trang HTTPS `/checkout`) và `Momo__IpnUrl` (địa chỉ HTTPS công khai `/api/payments/momo/ipn`). Mặc định dùng môi trường thử nghiệm. Khi dùng thông tin doanh nghiệp thật, đặt `Momo__Production=true`. Checkout dùng ví MoMo cho đơn từ 1.000 đến 50.000.000 đồng. Chỉ thông báo có chữ ký hợp lệ, khớp mã giao dịch và số tiền mới cập nhật thanh toán.

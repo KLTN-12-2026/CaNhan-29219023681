@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<DataFileEntity>
+  <description>Dữ liệu lọc giá cho từng danh mục</description>
+  <name>ExcelCatalog</name>
+  <tag />
+  <connectionProperties />
+  <containsHeaders>true</containsHeaders>
+  <csvSeperator />
+  <dataFileGUID>e93e7b46-002c-419f-b007-79a51f95c436</dataFileGUID>
+  <dataSourceUrl>Fixtures/NovaPC-TestData.xlsx</dataSourceUrl>
+  <driver>ExcelFile</driver>
+  <isInternalPath>true</isInternalPath>
+  <query />
+  <secureUserAccount>false</secureUserAccount>
+  <sheetName>Catalog</sheetName>
+  <usingGlobalDBSetting>false</usingGlobalDBSetting>
+</DataFileEntity>

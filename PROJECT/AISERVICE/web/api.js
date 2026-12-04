@@ -7,11 +7,83 @@ export function requestBuildSuggestion({ budget, purpose, selectedSlots, require
   });
 }
 
-export function consultAiPc({ promptText, recentMessages = [], previousProductIds = [] }) {
+export function consultAiPc({ promptText, recentMessages = [], previousProductIds = [], lastAnswer = "" }) {
   return request("/v1/ai/consult", {
     method: "POST",
-    body: JSON.stringify({ promptText, recentMessages, previousProductIds }),
+    body: JSON.stringify({ promptText, recentMessages, previousProductIds, lastAnswer }),
   });
+}
+
+export async function consultAiPcStream({
+  promptText,
+  sessionId = "",
+  recentMessages = [],
+  previousProductIds = [],
+  cartProductIds = [],
+  lastAnswer = "",
+  onStatus,
+  onDelta,
+  onPayload,
+}) {
+  const accessToken = sessionStorage.getItem("nova-access-token");
+  const response = await fetch(`${apiBaseUrl}/v1/ai/consult/stream`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: JSON.stringify({
+      promptText,
+      sessionId,
+      recentMessages,
+      previousProductIds,
+      cartProductIds,
+      lastAnswer,
+    }),
+  });
+
+  if (!response.ok || !response.body) {
+    throw new Error(`Stream failed (${response.status})`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let finalPayload = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let sepIdx;
+    while ((sepIdx = buffer.indexOf("\n\n")) !== -1) {
+      const frame = buffer.slice(0, sepIdx);
+      buffer = buffer.slice(sepIdx + 2);
+      let eventName = "message";
+      let dataStr = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) eventName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+      }
+      if (!dataStr) continue;
+      try {
+        const parsed = JSON.parse(dataStr);
+        if (eventName === "status") onStatus?.(parsed.text || "");
+        else if (eventName === "delta") onDelta?.(parsed.text || "");
+        else if (eventName === "payload") {
+          finalPayload = parsed;
+          onPayload?.(parsed);
+        }
+      } catch {
+        // ignore partial frame
+      }
+    }
+  }
+
+  return finalPayload;
 }
 
 export function rateAiConsultLog(logId, rating) {

@@ -17,3 +17,4 @@ BACKEND/appsettings.Development.json
 BACKEND/backups/
 
 DATABASE/uploads/
+AISERVICE/.models/

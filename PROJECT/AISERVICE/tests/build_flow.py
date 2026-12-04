@@ -33,6 +33,41 @@ class BuildFlow(unittest.TestCase):
             self.assertRegex(parts["SSD"], r"[12]tb")
             self.assertLessEqual(reply["totalPrice"], 30_000_000)
 
+    def test_explain_previous_build_and_compare(self):
+        question = "PC gaming 30 triệu CPU Intel"
+        build = post("/v1/ai/consult", {"promptText": question})
+        self.assertIn("thay bằng", build["analysis"])
+        products = build["recommendedProducts"]
+        cpu = next(p for p in products if p["type"] == "CPU")
+        why = post("/v1/ai/consult", {"promptText": "Vì sao chọn CPU này?", "recentMessages": [question],
+                                      "previousProductIds": [p["id"] for p in products], "lastAnswer": build["analysis"][:2400]})
+        self.assertIn(cpu["name"], why["reply"])
+        self.assertIn("tổng giá", why["reply"])
+        self.assertFalse(why["recommendedProducts"])
+        compare = post("/v1/ai/consult", {"promptText": "So sánh RTX 4060 và RTX 4070"})
+        self.assertIn("4060", compare["reply"])
+        self.assertIn("4070", compare["reply"])
+        self.assertIn("tiết kiệm", compare["reply"])
+        self.assertFalse(compare["recommendedProducts"])
+
+    def test_stream_keeps_build_context(self):
+        def stream(question, **context):
+            data = json.dumps({"promptText": question, **context}).encode()
+            req = Request(BASE + "/v1/ai/consult/stream", data, {"Content-Type": "application/json"})
+            with urlopen(req, timeout=45) as response:
+                events = response.read().decode().replace("\r\n", "\n").split("\n\n")
+            payload = next(event for event in events if event.startswith("event: payload\n"))
+            return json.loads(payload.split("data: ", 1)[1])
+
+        first = "PC gaming 30 triệu RAM 32GB SSD 1TB"
+        build = stream("bắt buộc CPU Intel", recentMessages=[first])["build"]
+        cpu = next(p for p in build["products"] if p["type"] == "CPU")
+        self.assertIn("intel", cpu["name"].lower())
+        reply = stream("Vì sao chọn CPU này?", previousProductIds=[p["id"] for p in build["products"]],
+                       lastAnswer=build["analysis"])
+        self.assertIn(cpu["name"], reply["reply"])
+        self.assertIsNone(reply["build"])
+
     def test_replace_preserves_conditions(self):
         query = dict(purpose="gaming", budget=30_000_000, requirements="bắt buộc CPU Intel, ưu tiên NVIDIA, RAM 32GB")
         build = post("/ai/build", query)

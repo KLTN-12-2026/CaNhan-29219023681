@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestCaseEntity>
+  <description>Đăng ký OTP, hồ sơ, đặt và hủy COD, hỗ trợ, phân quyền</description>
+  <name>05_Customer</name>
+  <tag>WebUI</tag>
+  <recordOption>OTHER</recordOption>
+  <testCaseGuid>8267273a-933c-4b2b-84d7-aa7c23bf65f0</testCaseGuid>
+</TestCaseEntity>

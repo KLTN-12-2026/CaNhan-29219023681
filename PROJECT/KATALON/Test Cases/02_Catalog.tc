@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestCaseEntity>
+  <description>Tìm kiếm, lọc giá, so sánh hai CPU</description>
+  <name>02_Catalog</name>
+  <tag>WebUI</tag>
+  <recordOption>OTHER</recordOption>
+  <testCaseGuid>1f27f42f-15b3-40a4-9d67-e38fe67eec74</testCaseGuid>
+</TestCaseEntity>

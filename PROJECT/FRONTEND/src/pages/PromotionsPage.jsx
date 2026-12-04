@@ -3,19 +3,20 @@ import { Link } from "react-router-dom";
 import { ProductCard } from "../components/ProductCard.jsx";
 import { promotions as demoPromotions } from "@catalog/promotions.js";
 import { products } from "@catalog/products.js";
-import { fetchPromotions, fetchProducts, isApiConfigured } from "../services/api.js";
+import { fetchPromotions, fetchFeaturedProducts, isApiConfigured } from "../services/api.js";
 import { formatPrice } from "../utils/format.js";
 
 export function PromotionsPage() {
   const [activePromotions, setActivePromotions] = useState(isApiConfigured() ? [] : demoPromotions);
   const [catalog, setCatalog] = useState(isApiConfigured() ? [] : products);
   const [copyMessage, setCopyMessage] = useState("");
+  const [catalogError, setCatalogError] = useState("");
   const [apiMessage, setApiMessage] = useState("");
 
   useEffect(() => {
     if (!isApiConfigured()) return;
     let active = true;
-    fetchProducts().then(({ items }) => { if (active) setCatalog(items); }).catch(() => {});
+    fetchFeaturedProducts().then(({ items }) => { if (active) setCatalog(items); }).catch(error => { if (active) setCatalogError(error.message); });
     fetchPromotions()
       .then((result) => {
         if (!active) return;
@@ -87,6 +88,7 @@ export function PromotionsPage() {
       </section>
       <section className="promotion-products">
         <div className="section-heading"><div><span className="section-kicker">ĐANG ĐƯỢC QUAN TÂM</span><h2>Gợi ý săn deal</h2></div><Link className="text-link" to="/products">Xem toàn bộ sản phẩm →</Link></div>
+        {catalogError && <p role="alert">{catalogError}</p>}
         <div className="product-grid">{catalog.filter((product) => product.inStock > 0 && product.oldPrice > product.price).slice(0, 4).map((product) => <ProductCard key={product.id} product={product} />)}</div>
       </section>
       <section className="promotion-assembly-cta"><div><span className="builder-label">NOVA BUILD CARE</span><h2>Đã chọn đủ linh kiện?<br /><span>Để NOVA lắp ráp giúp bạn.</span></h2><p>Đi dây gọn đẹp, kiểm tra nhiệt độ và test máy trước khi bàn giao.</p></div><Link to="/pc-assembly" className="button-primary">Đặt lịch lắp ráp →</Link></section>

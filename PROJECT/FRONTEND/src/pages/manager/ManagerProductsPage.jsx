@@ -1,3 +1,4 @@
+import { useDialogFocus } from "../../components/useDialogFocus.js";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -73,6 +74,7 @@ export function ManagerProductsPage() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const dialog = useDialogFocus(Boolean(modalMode), closeModal);
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState("");
   useEffect(() => {
@@ -284,6 +286,8 @@ export function ManagerProductsPage() {
   }
 
   async function handleToggleActive(p) {
+    if (submitting) return;
+    setSubmitting(true);
     try {
       if (p.isActive) {
         await deleteManagerProduct(p.id, false);
@@ -311,23 +315,30 @@ export function ManagerProductsPage() {
       await loadAll();
     } catch (err) {
       showToast("error", err?.message || "Không thể thay đổi trạng thái sản phẩm.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function handleHardDelete(p) {
+    if (submitting) return;
     if (!window.confirm(`Xác nhận XÓA VĨNH VIỄN sản phẩm "${p.name}" (${p.id})?`)) return;
+    setSubmitting(true);
     try {
       await deleteManagerProduct(p.id, true);
       showToast("success", `Đã xóa vĩnh viễn sản phẩm "${p.name}".`);
       await loadAll();
     } catch (err) {
       showToast("error", err?.message || "Không thể xóa sản phẩm (có thể đã phát sinh đơn hàng).");
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function handleBulkDisable() {
-    if (!selectedIds.length) return;
+    if (submitting || !selectedIds.length) return;
     if (!window.confirm(`Vô hiệu hóa ${selectedIds.length} sản phẩm đã chọn?`)) return;
+    setSubmitting(true);
     try {
       await Promise.all(selectedIds.map((id) => deleteManagerProduct(id, false)));
       setSelectedIds([]);
@@ -335,12 +346,15 @@ export function ManagerProductsPage() {
       await loadAll();
     } catch (err) {
       showToast("error", err?.message || "Thao tác hàng loạt gặp lỗi.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function handleSaveQuickStock(e) {
     e.preventDefault();
-    if (!stockEdit) return;
+    if (submitting || !stockEdit) return;
+    setSubmitting(true);
     try {
       await updateManagerProductStock(stockEdit.id, stockEdit.inStock);
       showToast("success", `Đã cập nhật tồn kho "${stockEdit.name}" → ${stockEdit.inStock} cái.`);
@@ -348,6 +362,8 @@ export function ManagerProductsPage() {
       await loadAll();
     } catch (err) {
       showToast("error", err?.message || "Không thể cập nhật tồn kho.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -624,7 +640,7 @@ export function ManagerProductsPage() {
       {/* Create / Edit Product Modal with Dynamic JSONB Specs */}
       {modalMode && (
         <div className="stf-modal-backdrop" onClick={closeModal}>
-          <div role="dialog" aria-modal="true" aria-label="Thông tin sản phẩm" className="stf-modal product-editor" style={{ maxWidth: 720, maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+          <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Thông tin sản phẩm" className="stf-modal product-editor" style={{ maxWidth: 720, maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="stf-modal-head">
               <h3>{modalMode === "create" ? "Thêm sản phẩm mới" : `Chỉnh sửa sản phẩm (${form.id})`}</h3>
               <button type="button" className="stf-btn-ghost" onClick={closeModal}>✕</button>

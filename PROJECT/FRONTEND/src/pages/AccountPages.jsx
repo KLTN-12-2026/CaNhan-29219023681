@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { formatPrice, readStorage, writeStorage } from "../utils/format.js";
-import { products } from "@catalog/products.js";
 import { useCart } from "../context/CartContext.jsx";
 import {
   cancelCustomerOrder,
@@ -28,12 +27,14 @@ import {
   verifyRegistrationOtp,
 } from "../services/api.js";
 
-const DEMO_ACCOUNTS = [
-  { role: "customer", label: "Khách hàng", email: "customer@pcstore.vn", password: "Customer@2026" },
-  { role: "staff", label: "Nhân viên", email: "staff@pcstore.vn", password: "Staff@2026" },
-  { role: "manager", label: "Quản lý", email: "manager@pcstore.vn", password: "Manager@2026" },
-  { role: "admin", label: "Quản trị", email: "admin@pcstore.vn", password: "Admin@2026" },
-];
+const DEMO_ACCOUNTS = import.meta.env.DEV
+  ? [
+      { role: "customer", label: "Khách hàng", email: "customer@pcstore.vn", password: "Customer@2026" },
+      { role: "staff", label: "Nhân viên", email: "staff@pcstore.vn", password: "Staff@2026" },
+      { role: "manager", label: "Quản lý", email: "manager@pcstore.vn", password: "Manager@2026" },
+      { role: "admin", label: "Quản trị", email: "admin@pcstore.vn", password: "Admin@2026" },
+    ]
+  : [];
 
 function isCustomerReturnPath(path) {
   return /^\/(?![\/\\])/.test(path) && !/^\/(admin|manager|staff)([/?#]|$)/i.test(path);
@@ -54,8 +55,8 @@ export function AccountPage({ initialMode }) {
   const navigate = useNavigate();
   const params = new URLSearchParams(location.search);
   const roleParam = params.get("role");
-  const forceErrorState = params.get("state") === "error";
-  const forceVerifyStep = params.get("step") === "verify";
+  const forceErrorState = import.meta.env.DEV && params.get("state") === "error";
+  const forceVerifyStep = import.meta.env.DEV && params.get("step") === "verify";
   const resolvedInitialMode =
     initialMode ||
     (location.pathname === "/register" || params.get("mode") === "register" || forceVerifyStep

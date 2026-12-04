@@ -57,8 +57,8 @@ public static class GeminiAdvisorService
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            var model = configuration["Gemini:Model"] ?? "gemini-2.5-flash";
-            var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+            var model = configuration["Gemini:Model"] ?? "gemini-3.5-flash-lite";
+            var endpoint = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
 
             var partsSummary = string.Join("\n", parts.Select(p =>
                 $"- {p.Slot}: {p.Name} | Giá: {p.Price:N0}₫ | SL: {p.Quantity} | Socket: {p.Socket ?? "N/A"} | RAM: {p.RamType ?? "N/A"} | TDP/W: {p.Wattage?.ToString() ?? "N/A"}"));
@@ -140,7 +140,10 @@ public static class GeminiAdvisorService
                 }
             };
 
-            using var response = await http.PostAsJsonAsync(endpoint, payload, JsonOpts, cancellationToken);
+            using var reqMsg = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            reqMsg.Headers.Add("x-goog-api-key", apiKey);
+            reqMsg.Content = JsonContent.Create(payload, options: JsonOpts);
+            using var response = await http.SendAsync(reqMsg, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 var statusMsg = (int)response.StatusCode == 429

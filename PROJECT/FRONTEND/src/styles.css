@@ -3286,41 +3286,55 @@ body:has(.auth-screen) .chat-assistant {
 }
 
 /* ==========================================================================
-   Trang So sánh thông số kỹ thuật sản phẩm (/compare)
+   Trang So sánh thông số kỹ thuật sản phẩm (/compare) — nguyencongpc.vn theme
    ========================================================================== */
+.compare-page {
+  padding-top: 20px;
+  padding-bottom: 48px;
+}
+
 .compare-page-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
-  margin: 10px 0 22px;
+  margin: 12px 0 20px;
+  padding: 20px 24px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 .compare-page-header h1 {
   margin: 0;
-  color: #0f172a;
-  font-size: 28px;
+  color: #1a1a1a;
+  font-size: 24px;
   font-weight: 800;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.3px;
 }
 
 .compare-back-button {
-  height: 42px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 22px;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
+  padding: 0 18px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
   background: #ffffff;
-  color: #0f172a;
+  color: #1a1a1a;
   font-size: 13.5px;
   font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
 .compare-back-button:hover {
-  background: #f1f5f9;
+  border-color: #d70018;
+  color: #d70018;
+  background: #fef2f2;
 }
 
 .compare-controls-bar {
@@ -3329,12 +3343,16 @@ body:has(.auth-screen) .chat-assistant {
   align-items: center;
   flex-wrap: wrap;
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+  padding: 14px 20px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
 }
 
 .compare-diff-toggle {
   display: inline-flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   cursor: pointer;
 }
@@ -3348,10 +3366,9 @@ body:has(.auth-screen) .chat-assistant {
   height: 24px;
   flex: 0 0 44px;
   position: relative;
-  margin-top: 2px;
-  border: 1px solid #94a3b8;
+  border: 1px solid #cbd5e1;
   border-radius: 99px;
-  background: #e2e8f0;
+  background: #e5e7eb;
   transition: background 0.18s, border-color 0.18s;
 }
 
@@ -3361,63 +3378,64 @@ body:has(.auth-screen) .chat-assistant {
   left: 3px;
   width: 18px;
   height: 18px;
-  border: 1px solid #94a3b8;
   border-radius: 50%;
   background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   transition: transform 0.18s;
 }
 
 .compare-diff-toggle input:checked + .compare-switch-track {
-  border-color: #0f172a;
-  background: #0f172a;
+  border-color: #d70018;
+  background: #d70018;
 }
 
 .compare-diff-toggle input:checked + .compare-switch-track .compare-switch-thumb {
   transform: translateX(18px);
-  border-color: #ffffff;
 }
 
 .compare-diff-copy {
   display: grid;
-  gap: 3px;
+  gap: 2px;
 }
 
 .compare-diff-copy strong {
-  color: #0f172a;
+  color: #1a1a1a;
   font-size: 14px;
   font-weight: 700;
 }
 
 .compare-diff-copy small {
-  color: #64748b;
+  color: #6b7280;
   font-size: 12px;
 }
 
 .compare-sticky-note {
-  color: #64748b;
+  color: #6b7280;
   font-size: 12.5px;
+  font-weight: 500;
 }
 
 .compare-table-container {
   overflow-x: auto;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
   background: #ffffff;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
 }
 
 .compare-spec-table {
   width: 100%;
-  min-width: 820px;
+  min-width: 780px;
   border-collapse: collapse;
   table-layout: fixed;
 }
 
 .compare-spec-table th,
 .compare-spec-table td {
-  padding: 16px 20px;
-  border-right: 1px solid #94a3b8;
-  border-bottom: 1px solid #94a3b8;
-  font-size: 14px;
+  padding: 14px 18px;
+  border-right: 1px solid #eef0f3;
+  border-bottom: 1px solid #eef0f3;
+  font-size: 13.5px;
   vertical-align: middle;
 }
 
@@ -3432,38 +3450,38 @@ body:has(.auth-screen) .chat-assistant {
 }
 
 .compare-spec-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 3;
   background: #ffffff;
   vertical-align: top;
 }
 
 .compare-lead-cell {
-  width: 240px;
-  padding: 24px 20px !important;
-  background: #f8fafc !important;
+  width: 220px;
+  padding: 22px 18px !important;
+  background: #f9fafb !important;
   text-align: left;
 }
 
 .compare-lead-cell strong {
   display: block;
-  color: #0f172a;
-  font-size: 16px;
+  color: #1a1a1a;
+  font-size: 15.5px;
   font-weight: 800;
 }
 
 .compare-lead-cell span {
-  display: block;
-  margin: 8px 0 18px;
-  color: #475569;
-  font-size: 13.5px;
-  font-weight: 500;
+  display: inline-block;
+  margin: 8px 0 14px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #d70018;
+  font-size: 12.5px;
+  font-weight: 700;
 }
 
 .compare-lead-cell small {
   display: block;
-  color: #64748b;
+  color: #6b7280;
   font-size: 12px;
   font-weight: 400;
   line-height: 1.5;
@@ -3471,46 +3489,50 @@ body:has(.auth-screen) .chat-assistant {
 
 .compare-product-cell {
   position: relative;
-  padding: 22px 24px !important;
+  padding: 20px 18px !important;
   text-align: center;
+  background: #ffffff;
 }
 
 .compare-remove-btn {
   position: absolute;
   top: 10px;
-  right: 12px;
-  width: 26px;
-  height: 26px;
-  border: 1px solid #cbd5e1;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #e5e7eb;
   border-radius: 50%;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 15px;
+  background: #f9fafb;
+  color: #6b7280;
+  font-size: 16px;
   line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .compare-remove-btn:hover {
-  border-color: #94a3b8;
-  background: #e2e8f0;
-  color: #0f172a;
+  border-color: #d70018;
+  background: #fef2f2;
+  color: #d70018;
 }
 
 .compare-product-thumb {
-  width: 140px;
-  height: 140px;
+  width: 150px;
+  height: 150px;
   display: grid;
   place-items: center;
   margin: 0 auto 14px;
   overflow: hidden;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  background: #e2e8f0;
+  border: 1px solid #eef0f3;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 8px;
 }
 
 .compare-product-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .compare-product-name {
@@ -3519,75 +3541,184 @@ body:has(.auth-screen) .chat-assistant {
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 38px;
-  color: #0f172a;
+  color: #1a1a1a;
   font-size: 14px;
   font-weight: 700;
-  line-height: 1.38;
+  line-height: 1.4;
+  text-decoration: none;
 }
 
 .compare-product-name:hover {
-  color: #1d4ed8;
+  color: #d70018;
 }
 
 .compare-product-sku {
   display: block;
-  margin: 4px 0 8px;
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 400;
+  margin: 5px 0 8px;
+  color: #6b7280;
+  font-size: 11.5px;
+  font-weight: 500;
 }
 
 .compare-product-price {
   display: block;
   margin-bottom: 14px;
-  color: #0f172a;
-  font-size: 17px;
+  color: #d70018;
+  font-size: 18px;
   font-weight: 800;
 }
 
 .compare-buy-btn {
   width: 100%;
-  height: 38px;
+  height: 40px;
   border: 0;
-  border-radius: 5px;
-  background: #0f172a;
+  border-radius: 8px;
+  background: #d70018;
   color: #ffffff;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
 }
 
 .compare-buy-btn:hover {
-  background: #1e293b;
+  background: #b80014;
+  transform: translateY(-1px);
 }
 
 .compare-section-row td {
-  padding: 11px 20px !important;
-  background: #e2e8f0;
-  color: #0f172a;
+  padding: 11px 18px !important;
+  background: #f4f6f8;
+  color: #1a1a1a;
   font-size: 13.5px;
   font-weight: 800;
   text-align: left;
+  border-left: 4px solid #d70018;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .compare-spec-table tbody th {
-  background: #f8fafc;
-  color: #0f172a;
+  background: #f9fafb;
+  color: #374151;
   font-size: 13.5px;
   font-weight: 700;
   text-align: left;
 }
 
 .compare-spec-table tbody td {
-  color: #1e293b;
-  font-size: 14px;
+  color: #1a1a1a;
+  font-size: 13.5px;
   font-weight: 500;
   text-align: center;
+  line-height: 1.45;
+}
+
+.compare-spec-table tbody tr:hover td {
+  background: #fafafa;
 }
 
 .compare-spec-table tbody tr.is-diff-row td {
-  background: #eff6ff;
-  color: #1e3a8a;
+  background: #fef2f2;
+  color: #991b1b;
   font-weight: 700;
+}
+
+/* Highlight winning/superior specs & standout product */
+.compare-product-cell.is-top-pick {
+  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 34%) !important;
+  box-shadow: inset 0 3px 0 #10b981;
+}
+
+.compare-top-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #059669;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.compare-win-summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.compare-spec-table tbody td.is-winner-cell {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 #10b981;
+}
+
+.compare-win-badge {
+  display: inline-block;
+  margin-top: 5px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.compare-spec-table tbody td.is-raw-leader-cell {
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 600;
+}
+
+.compare-raw-badge {
+  display: inline-block;
+  margin-top: 5px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.compare-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.compare-mode-pill.is-value-pp {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.compare-mode-pill.is-same-price {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
 }
 
 @media (max-width: 1050px) {
@@ -12651,7 +12782,7 @@ body {
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .p1-mega-wrap {
     display: none;
   }

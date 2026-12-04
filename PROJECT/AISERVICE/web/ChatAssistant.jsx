@@ -4,6 +4,7 @@ import { useCart } from "@store/context/CartContext.jsx";
 import {
   addCartItemsBulk,
   consultAiPc,
+  consultAiPcStream,
   rateAiConsultLog,
 } from "@store/services/api.js";
 import { formatPrice, writeStorage } from "@store/utils/format.js";
@@ -40,16 +41,18 @@ function mapSlotKey(product) {
 export function ChatAssistant() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { refreshCart } = useCart();
+  const { items: cartItems, addItem, refreshCart } = useCart();
 
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [toolStatus, setToolStatus] = useState("");
   const [busyBuildId, setBusyBuildId] = useState(null);
   const [toast, setToast] = useState({ type: "", text: "" });
   const [ratings, setRatings] = useState({});
+  const sessionIdRef = useRef(`sess-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
   const bodyRef = useRef(null);
   const textareaRef = useRef(null);
@@ -69,7 +72,15 @@ export function ChatAssistant() {
     setMessages([WELCOME_MESSAGE]);
     setRatings({});
     setInput("");
+    setToolStatus("");
     setToast({ type: "", text: "" });
+    sessionIdRef.current = `sess-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function handleQuickAddSingle(prod) {
+    if (addItem(prod)) {
+      setToast({ type: "success", text: `Đã thêm "${prod.name}" vào giỏ hàng!` });
+    }
   }
 
   async function sendPrompt(rawText) {
@@ -81,60 +92,119 @@ export function ChatAssistant() {
       sender: "user",
       text: promptText,
     };
+    const streamMsgId = `ai-stream-${Date.now()}`;
     const recentMessages = messages
       .filter((m) => m.sender === "user")
       .slice(-4)
       .map((m) => m.text);
 
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [
+      ...prev,
+      userMsg,
+      { id: streamMsgId, sender: "ai", text: "", streaming: true },
+    ]);
     setInput("");
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
     setLoading(true);
+    setToolStatus("Đang phân tích nhu cầu...");
 
     try {
-      const lastBuild = messages.findLast((item) => item.build)?.build;
+      const lastBuild = [...messages].reverse().find((item) => item.build)?.build;
       const previousProductIds = lastBuild?.products.map((product) => product.id) ?? [];
-      const data = await consultAiPc({ promptText, recentMessages, previousProductIds });
-      const aiMsg = {
-        id: data.consultLogId || `ai-${Date.now()}`,
-        consultLogId: data.consultLogId,
-        sender: "ai",
-        text: data.reply,
-        build:
-          Array.isArray(data.recommendedProducts) && data.recommendedProducts.length > 0
+      const cartProductIds = (cartItems || []).map((ci) => ci.product?.id).filter(Boolean);
+      const lastReply = [...messages].reverse().find((item) => item.sender === "ai" && item.id !== "welcome");
+      const lastAnswer = [lastReply?.text, lastReply?.build?.analysis].filter(Boolean).join("\n").slice(0, 2400);
+
+      let payload = null;
+      try {
+        payload = await consultAiPcStream({
+          promptText,
+          sessionId: sessionIdRef.current,
+          recentMessages,
+          previousProductIds,
+          cartProductIds,
+          lastAnswer,
+          onStatus: (statusText) => setToolStatus(statusText),
+          onDelta: (chunk) => {
+            setToolStatus("");
+            setMessages((prev) =>
+              prev.map((m) => (m.id === streamMsgId ? { ...m, text: `${m.text}${chunk}` } : m)),
+            );
+          },
+        });
+      } catch {
+        // Fallback to non-streaming endpoint if SSE is unavailable
+        const data = await consultAiPc({ promptText, recentMessages, previousProductIds, lastAnswer });
+        payload = {
+          consultLogId: data.consultLogId,
+          reply: data.reply,
+          products: [],
+          build:
+            Array.isArray(data.recommendedProducts) && data.recommendedProducts.length > 0
+              ? {
+                  title: data.buildTitle || "Cấu hình PC AI đề xuất",
+                  totalPrice: data.totalPrice,
+                  totalTdp: data.totalTdp,
+                  recommendedPsuWatt: data.recommendedPsuWatt,
+                  isCompatible: data.isCompatible,
+                  compatibilitySummary: data.compatibilitySummary,
+                  analysis: data.analysis,
+                  products: data.recommendedProducts,
+                }
+              : null,
+          cartAdded: [],
+          orderStatus: null,
+        };
+      }
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === streamMsgId
             ? {
-                title: data.buildTitle || "Cấu hình PC AI đề xuất",
-                totalPrice: data.totalPrice,
-                totalTdp: data.totalTdp,
-                recommendedPsuWatt: data.recommendedPsuWatt,
-                isCompatible: data.isCompatible,
-                compatibilitySummary: data.compatibilitySummary,
-                analysis: data.analysis,
-                products: data.recommendedProducts,
+                ...m,
+                id: payload?.consultLogId || streamMsgId,
+                consultLogId: payload?.consultLogId,
+                text: payload?.reply || m.text || "Mình đã kiểm tra thông tin cho bạn.",
+                streaming: false,
+                products: Array.isArray(payload?.products) && payload.products.length > 0 ? payload.products : null,
+                build: payload?.build || null,
+                orderStatus: payload?.orderStatus || null,
               }
-            : null,
-      };
-      setMessages((prev) => [...prev, aiMsg]);
+            : m,
+        ),
+      );
+
+      if (payload?.cartAdded?.length && sessionStorage.getItem("nova-access-token")) {
+        await refreshCart();
+        setToast({
+          type: "success",
+          text: `AI đã thêm ${payload.cartAdded.length} linh kiện vào giỏ hàng!`,
+        });
+      }
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          sender: "ai",
-          text:
-            err?.message ||
-            "Hiện không thể kết nối tới dịch vụ AI tư vấn. Vui lòng kiểm tra Backend API và thử lại.",
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === streamMsgId
+            ? {
+                ...m,
+                streaming: false,
+                text:
+                  err?.message ||
+                  "Hiện không thể kết nối tới dịch vụ AI tư vấn. Vui lòng kiểm tra Backend API và thử lại.",
+              }
+            : m,
+        ),
+      );
     } finally {
       setLoading(false);
+      setToolStatus("");
     }
   }
 
   function handleKeyDown(event) {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       sendPrompt(input);
     }
@@ -270,7 +340,7 @@ export function ChatAssistant() {
                 <h2 className="uc7-title">PCSTORE AI Consultant</h2>
                 <div className="uc7-status">
                   <span className="uc7-online-dot" />
-                  <span>Online | RAG &amp; Vector Search Enabled</span>
+                  <span>Trực tuyến · Tư vấn linh kiện &amp; Build PC</span>
                 </div>
               </div>
             </div>
@@ -280,7 +350,7 @@ export function ChatAssistant() {
                 type="button"
                 title="Làm mới hội thoại"
                 aria-label="Làm mới hội thoại"
-                onClick={handleReset}
+                onClick={handleReset} disabled={loading}
               >
                 ↻
               </button>
@@ -314,6 +384,78 @@ export function ChatAssistant() {
               <div key={msg.id} className={`uc7-msg-row ${msg.sender === "user" ? "is-user" : "is-ai"}`}>
                 <div className={`uc7-bubble ${msg.sender === "user" ? "is-user" : "is-ai"}`}>
                   <p className="uc7-bubble-text">{msg.text}</p>
+
+                  {/* Tool Activity Indicator during Streaming */}
+                  {msg.streaming && toolStatus && (
+                    <div className="uc7-tool-status">
+                      <span className="uc7-tool-dot" />
+                      <span>{toolStatus}</span>
+                    </div>
+                  )}
+
+                  {/* Rich Product Cards returned by search_products / get_product_detail */}
+                  {msg.products && !msg.build && (
+                    <div className="uc7-product-cards">
+                      {msg.products.map((prod) => (
+                        <div key={prod.id} className="uc7-product-card">
+                          <Link
+                            to={`/products/${encodeURIComponent(prod.id)}`}
+                            className="uc7-pcard-thumb"
+                            onClick={() => setOpen(false)}
+                          >
+                            <img
+                              src={prod.image || "/images/catalog-placeholder.svg"}
+                              alt={prod.name}
+                              loading="lazy"
+                            />
+                          </Link>
+                          <div className="uc7-pcard-body">
+                            <Link
+                              to={`/products/${encodeURIComponent(prod.id)}`}
+                              className="uc7-pcard-name"
+                              onClick={() => setOpen(false)}
+                              title={prod.name}
+                            >
+                              {prod.name}
+                            </Link>
+                            <div className="uc7-pcard-meta">
+                              <strong className="uc7-pcard-price">{formatPrice(prod.price)}</strong>
+                              <span className="uc7-pcard-stock">Còn {prod.inStock}</span>
+                            </div>
+                            <button
+                              type="button"
+                              className="uc7-pcard-add"
+                              onClick={() => handleQuickAddSingle(prod)}
+                            >
+                              + Thêm vào giỏ
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Order Status Card returned by check_order_status */}
+                  {msg.orderStatus && (
+                    <div className="uc7-order-card">
+                      <div className="uc7-order-head">
+                        <strong>{msg.orderStatus.shortCode}</strong>
+                        <span className="uc7-order-badge">{msg.orderStatus.statusLabel}</span>
+                      </div>
+                      <div className="uc7-order-meta">
+                        <span>Tổng tiền: <strong>{formatPrice(msg.orderStatus.totalAmount)}</strong></span>
+                        <span>{msg.orderStatus.itemCount} sản phẩm · {msg.orderStatus.paymentMethod}</span>
+                        <span>Ngày đặt: {msg.orderStatus.createdAt}</span>
+                      </div>
+                      <Link
+                        to={`/orders/${encodeURIComponent(msg.orderStatus.orderId)}`}
+                        className="uc7-order-link"
+                        onClick={() => setOpen(false)}
+                      >
+                        Xem chi tiết đơn hàng →
+                      </Link>
+                    </div>
+                  )}
 
                   {/* Interactive PC Build Widget */}
                   {msg.build && (
@@ -441,7 +583,7 @@ export function ChatAssistant() {
                   <span />
                   <span />
                   <span />
-                  <em>Đang tìm linh kiện &amp; kiểm tra tương thích…</em>
+                  <em>Đang soạn câu trả lời…</em>
                 </div>
               </div>
             )}
@@ -457,6 +599,7 @@ export function ChatAssistant() {
             <textarea
               ref={textareaRef}
               rows="1"
+              maxLength={1000}
               value={input}
               onChange={handleTextareaInput}
               onKeyDown={handleKeyDown}

@@ -24,7 +24,7 @@ const SCENARIO_TABS = [
 ];
 
 const LLM_MODELS = [
-  "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
   "gemini-2.5-pro",
   "gpt-4o-mini",
   "llama-3.1-70b-instruct",
@@ -72,7 +72,7 @@ export function ManagerAiPage() {
   // Prompt editor
   const [scenario, setScenario] = useState("gaming");
   const [promptForm, setPromptForm] = useState({
-    modelName: "gemini-2.5-flash",
+    modelName: "gemini-3.5-flash-lite",
     systemPrompt: "",
     temperature: 0.25,
     topP: 0.9,

@@ -7,49 +7,14 @@ import { CatalogSearch } from "./CatalogSearch.jsx";
 import { ChatAssistant } from "@ai/ChatAssistant.jsx";
 import "./nc-header.css";
 
-const MEGA_SUBMENUS = {
-  "PC Gaming": [
-    { label: "PC Gaming dưới 15 triệu", to: "/category/PC%20Gaming" },
-    { label: "PC Gaming RTX 4060 / 4060 Ti", to: "/category/PC%20Gaming" },
-    { label: "PC Gaming Hi-End RTX 4080 / 4090", to: "/category/PC%20Gaming" },
-    { label: "Tự Build PC Gaming", to: "/pc-builder" },
-  ],
-  "PC văn phòng": [
-    { label: "PC Đồ họa 3D / Render", to: "/category/PC%20v%C4%83n%20ph%C3%B2ng" },
-    { label: "PC Văn phòng Core i3 / i5", to: "/category/PC%20v%C4%83n%20ph%C3%B2ng" },
-    { label: "Tư vấn cấu hình AI", to: "/ai-builder" },
-  ],
-  "Linh kiện PC": [
-    { label: "CPU - Bộ vi xử lý (Intel / AMD)", to: "/category/CPU" },
-    { label: "Mainboard - Bo mạch chủ", to: "/category/Mainboard" },
-    { label: "RAM - Bộ nhớ trong DDR4 / DDR5", to: "/category/RAM" },
-    { label: "Ổ cứng SSD NVMe Gen4", to: "/category/SSD" },
-  ],
-  "Card màn hình": [
-    { label: "NVIDIA GeForce RTX 40 Series", to: "/category/Card%20m%C3%A0n%20h%C3%ACnh" },
-    { label: "AMD Radeon RX 7000 Series", to: "/category/Card%20m%C3%A0n%20h%C3%ACnh" },
-    { label: "VGA Đồ họa / AI", to: "/category/Card%20m%C3%A0n%20h%C3%ACnh" },
-  ],
-  "Màn hình": [
-    { label: "Màn hình Gaming 144Hz - 240Hz", to: "/category/M%C3%A0n%20h%C3%ACnh" },
-    { label: "Màn hình Đồ họa chuẩn màu 2K / 4K", to: "/category/M%C3%A0n%20h%C3%ACnh" },
-  ],
-  Laptop: [
-    { label: "Laptop Gaming RTX", to: "/category/Laptop" },
-    { label: "Laptop Đồ họa / Creator", to: "/category/Laptop" },
-  ],
-  "Gaming Gear": [
-    { label: "Bàn phím cơ & Chuột Gaming", to: "/category/Gaming%20Gear" },
-    { label: "Tai nghe & Phụ kiện Setup", to: "/category/Gaming%20Gear" },
-  ],
-};
+import { MEGA_SUBMENUS } from "./categoryMenus.js";
 
 const QUICK_NAV_ITEMS = [
   { label: "Laptop", to: "/category/Laptop", caret: true, icon: "laptop" },
   { label: "PC", to: "/category/PC%20Gaming", caret: true, icon: "pc" },
-  { label: "PC AI", to: "/ai-builder", caret: false, icon: "ai" },
-  { label: "Mini PC", to: "/category/PC%20v%C4%83n%20ph%C3%B2ng", caret: true, icon: "minipc" },
-  { label: "Linh kiện PC", to: "/category/CPU", caret: true, icon: "parts" },
+  { label: "Phụ kiện", to: "/category/Gaming%20Gear", caret: false, icon: "accessories" },
+  { label: "Mini PC", to: "/category/Mini%20PC", caret: false, icon: "minipc" },
+  { label: "Linh kiện PC", to: "/category/Linh%20kiện%20PC", caret: true, icon: "parts" },
   { label: "Màn hình", to: "/category/M%C3%A0n%20h%C3%ACnh", caret: true, icon: "monitor" },
   { label: "Khuyến mại", to: "/promotions", caret: false, icon: "gift" },
 ];
@@ -82,11 +47,11 @@ function NavIcon({ name }) {
           <line x1="9" y1="6" x2="15" y2="6" />
         </svg>
       );
-    case "ai":
+    case "accessories":
       return (
         <svg {...props}>
-          <rect x="5" y="3" width="14" height="18" rx="2" />
-          <path d="M9 12h6M12 9v6" />
+          <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+          <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
         </svg>
       );
     case "minipc":
@@ -196,7 +161,6 @@ export function StoreLayout() {
       <Link to="/promotions" className="nc-promo-bar">
         <div className="p1-container nc-promo-inner">
           <span className="nc-promo-text">PCSTORE ƯU ĐÃI BUILD PC</span>
-          <span className="nc-promo-highlight">THÁNG 11</span>
           <span className="nc-promo-cta">XEM NGAY</span>
         </div>
       </Link>
@@ -271,17 +235,28 @@ export function StoreLayout() {
                   <span className="nc-action-label">Quản lý</span>
                 </Link>
               ) : (
-                <Link className="nc-action-item" to="/pc-builder">
-                  <span className="nc-action-icon">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="6" y="2" width="12" height="20" rx="2" />
-                      <line x1="9" y1="6" x2="15" y2="6" />
-                      <line x1="9" y1="10" x2="15" y2="10" />
-                      <circle cx="12" cy="17" r="1.2" fill="currentColor" />
-                    </svg>
-                  </span>
-                  <span className="nc-action-label">Xây Dựng Cấu Hình</span>
-                </Link>
+                <>
+                  <Link className="nc-action-item" to="/pc-builder">
+                    <span className="nc-action-icon">
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="6" y="2" width="12" height="20" rx="2" />
+                        <line x1="9" y1="6" x2="15" y2="6" />
+                        <line x1="9" y1="10" x2="15" y2="10" />
+                        <circle cx="12" cy="17" r="1.2" fill="currentColor" />
+                      </svg>
+                    </span>
+                    <span className="nc-action-label">Xây Dựng Cấu Hình</span>
+                  </Link>
+                  <Link className="nc-action-item" to="/ai-builder">
+                    <span className="nc-action-icon">
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="5" y="3" width="14" height="18" rx="2" />
+                        <path d="M9 12h6M12 9v6" />
+                      </svg>
+                    </span>
+                    <span className="nc-action-label">PC AI</span>
+                  </Link>
+                </>
               )}
 
               <Link className="nc-action-item nc-hide-md" to="/support">
@@ -300,7 +275,7 @@ export function StoreLayout() {
                     <path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z" />
                   </svg>
                 </span>
-                <span className="nc-action-label">Tin Tức Công Nghệ</span>
+                <span className="nc-action-label">Dịch Vụ Lắp Ráp</span>
               </Link>
 
               {hasSession ? (
@@ -371,17 +346,19 @@ export function StoreLayout() {
                 </Link>
               )}
 
-              <Link className="nc-action-item" to="/cart" aria-label="Giỏ hàng">
-                <span className="nc-action-icon">
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="9" cy="21" r="1" fill="currentColor" />
-                    <circle cx="20" cy="21" r="1" fill="currentColor" />
-                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                  </svg>
-                  <i className="nc-action-badge">{sessionRole === "customer" ? itemCount : 0}</i>
-                </span>
-                <span className="nc-action-label">Giỏ Hàng</span>
-              </Link>
+              {(!hasSession || sessionRole === "customer") && (
+                <Link className="nc-action-item" to="/cart" aria-label="Giỏ hàng">
+                  <span className="nc-action-icon">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="9" cy="21" r="1" fill="currentColor" />
+                      <circle cx="20" cy="21" r="1" fill="currentColor" />
+                      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                    </svg>
+                    <i className="nc-action-badge">{sessionRole === "customer" ? itemCount : 0}</i>
+                  </span>
+                  <span className="nc-action-label">Giỏ Hàng</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -553,7 +530,9 @@ export function StoreLayout() {
               <li><Link to="/orders">Tra cứu đơn hàng &amp; bảo hành</Link></li>
               <li><Link to="/support">Trung tâm Hỗ trợ &amp; Chat CSKH</Link></li>
               <li><Link to="/compare">So sánh thông số linh kiện</Link></li>
-              <li><Link to="/admin/users">Cổng quản trị hệ thống (Admin)</Link></li>
+              {sessionRole === "admin" && (
+                <li><Link to="/admin/users">Cổng quản trị hệ thống (Admin)</Link></li>
+              )}
             </ul>
             <div className="p1-pay-badges">
               <span>COD</span>
@@ -574,10 +553,30 @@ export function StoreLayout() {
               </a>
             </div>
             <div className="p1-social-row" aria-label="Mạng xã hội">
-              <a href="https://facebook.com" target="_blank" rel="noreferrer" title="Facebook">FB</a>
-              <a href="https://youtube.com" target="_blank" rel="noreferrer" title="YouTube">YT</a>
-              <a href="https://instagram.com" target="_blank" rel="noreferrer" title="Instagram">IG</a>
-              <a href="https://tiktok.com" target="_blank" rel="noreferrer" title="TikTok">TT</a>
+              <a className="is-fb" href="https://facebook.com" target="_blank" rel="noreferrer" title="Facebook" aria-label="Facebook">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                  <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z" />
+                </svg>
+              </a>
+              <a className="is-yt" href="https://youtube.com" target="_blank" rel="noreferrer" title="YouTube" aria-label="YouTube">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                  <path d="M23 7.5a3 3 0 0 0-2.1-2.1C19 4.9 12 4.9 12 4.9s-7 0-8.9.5A3 3 0 0 0 1 7.5 31 31 0 0 0 .5 12c0 1.5.2 3 .5 4.5a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1c.3-1.5.5-3 .5-4.5s-.2-3-.5-4.5zM9.8 15.2V8.8L15.6 12l-5.8 3.2z" />
+                </svg>
+              </a>
+              <a className="is-ig" href="https://instagram.com" target="_blank" rel="noreferrer" title="Instagram" aria-label="Instagram">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                </svg>
+              </a>
+              <a className="is-tt" href="https://tiktok.com" target="_blank" rel="noreferrer" title="TikTok" aria-label="TikTok">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <path fill="#25F4EE" d="M15.8 5.2A4.8 4.8 0 0 1 14.6 2.4h-3.1v12.4a2.6 2.6 0 1 1-1.8-2.5V9.1a5.8 5.8 0 1 0 5 5.7V8.7a7.8 7.8 0 0 0 4.5 1.4V7a4.7 4.7 0 0 1-3.4-1.8z" />
+                  <path fill="#FE2C55" d="M17.4 6.4A4.8 4.8 0 0 1 16.2 3.6h-3.1V16a2.6 2.6 0 1 1-1.8-2.5v-3.2a5.8 5.8 0 1 0 5 5.7V9.9a7.8 7.8 0 0 0 4.5 1.4V8.2a4.7 4.7 0 0 1-3.4-1.8z" />
+                  <path fill="#FFFFFF" d="M16.6 5.8A4.8 4.8 0 0 1 15.4 3h-3.1v12.4a2.6 2.6 0 1 1-1.8-2.5V9.7a5.8 5.8 0 1 0 5 5.7V9.3a7.8 7.8 0 0 0 4.5 1.4V7.6a4.7 4.7 0 0 1-3.4-1.8z" />
+                </svg>
+              </a>
             </div>
           </div>
         </div>

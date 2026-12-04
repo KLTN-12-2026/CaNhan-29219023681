@@ -1,3 +1,4 @@
+import { useDialogFocus } from "../../components/useDialogFocus.js";
 import { useState } from "react";
 
 const QUICK_REASONS = [
@@ -13,6 +14,7 @@ export function CancelOrderModal({ order, busy, onClose, onConfirm }) {
   const [customReason, setCustomReason] = useState("");
   const [error, setError] = useState("");
 
+  const dialog = useDialogFocus(Boolean(order), () => { if (!busy) onClose(); });
   if (!order) return null;
 
   function handleSubmit(event) {
@@ -33,7 +35,7 @@ export function CancelOrderModal({ order, busy, onClose, onConfirm }) {
   }
 
   return (
-    <div className="uc6-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="uc6-cancel-title">
+    <div className="uc6-modal-backdrop" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="uc6-cancel-title">
       <div className="uc6-modal">
         <div className="uc6-modal-head">
           <div>
@@ -42,7 +44,7 @@ export function CancelOrderModal({ order, busy, onClose, onConfirm }) {
               Mã đơn: <strong>{order.orderCode || `#ORD-${String(order.id).slice(0, 8).toUpperCase()}`}</strong>
             </p>
           </div>
-          <button type="button" className="uc6-modal-close" onClick={onClose} aria-label="Đóng">
+          <button type="button" className="uc6-modal-close" disabled={busy} onClick={onClose} aria-label="Đóng">
             ✕
           </button>
         </div>

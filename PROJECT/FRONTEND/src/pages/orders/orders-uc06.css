@@ -1299,3 +1299,9 @@
     flex: 1 1 100%;
   }
 }
+
+.uc6-return { flex-basis: 100%; }
+.uc6-return summary { cursor: pointer; font-weight: 600; }
+.uc6-return form, .uc6-return label { display: grid; gap: .5rem; }
+.uc6-return form { gap: 1rem; padding-block: 1rem; }
+.uc6-return input { width: 5rem; }
