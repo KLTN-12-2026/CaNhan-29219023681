@@ -7,6 +7,7 @@ import { searchText } from "../utils/catalogFilters.js";
 import { evaluate4LayerCompatibility } from "@ai/compatibility4Layer.js";
 import { PcBuilderInsightsPanel } from "@ai/PcBuilderInsightsPanel.jsx";
 import { BuilderUpgradeModal, computeBuilderUpgrades } from "../components/BuilderUpgradeCompare.jsx";
+import { BuilderPrintQuoteModal } from "../components/BuilderPrintQuoteModal.jsx";
 import { formatPrice, readStorage, writeStorage } from "../utils/format.js";
 
 const BUILDER_CATEGORIES = [
@@ -113,6 +114,7 @@ export function BuilderPage() {
   // Modal selector state
   const [activeCategoryModal, setActiveCategoryModal] = useState(null);
   const [activeUpgradeSlot, setActiveUpgradeSlot] = useState(null);
+  const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCompatibleOnly, setFilterCompatibleOnly] = useState(true);
   const [maxPriceFilter, setMaxPriceFilter] = useState(null);
@@ -257,7 +259,12 @@ export function BuilderPage() {
   }
 
   function handleExportConfig() {
-    window.print();
+    if (normalizedPartsList.length === 0) {
+      setNotice("Vui lòng chọn ít nhất 1 linh kiện trước khi xem & in báo giá.");
+      setTimeout(() => setNotice(""), 2400);
+      return;
+    }
+    setPrintPreviewOpen(true);
   }
 
   function handleTransferToCart() {
@@ -614,6 +621,15 @@ export function BuilderPage() {
           fourLayerReport={fourLayerReport}
         />
       </div>
+
+      {/* Modal Xem trước & In báo giá ngắn gọn (1 trang A4) */}
+      <BuilderPrintQuoteModal
+        open={printPreviewOpen}
+        parts={normalizedPartsList}
+        totalCost={totalCost}
+        report={fourLayerReport}
+        onClose={() => setPrintPreviewOpen(false)}
+      />
 
       {/* Modal So sánh & Đề xuất linh kiện tốt hơn cho từng dòng */}
       {activeUpgradeSlot && selectedParts[activeUpgradeSlot] && (

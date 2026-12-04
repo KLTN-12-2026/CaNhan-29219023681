@@ -20,7 +20,7 @@ export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:5218
 export ConnectionStrings__DefaultConnection="Host=/tmp;Database=$PGDATABASE;Username=$PGUSER"
 export Jwt__Secret="$(openssl rand -hex 32)" ProductPhotos__Directory="$PWD/.runtime/photos"
 export Cors__AllowedOrigins__0=http://127.0.0.1:5188
-export Ghn__Token='' Ghn__ShopId=0 Smtp__Host='' Gemini__ApiKey='' GEMINI_API_KEY='' LocalChat__Endpoint=''
+export Ghn__Token='' Ghn__ShopId=0 Gemini__ApiKey='' GEMINI_API_KEY='' LocalChat__Endpoint=''
 export VietQr__BankBin=970423 VietQr__AccountNo=0000000000 VietQr__AccountName='KATALON TEST'
 export VITE_API_BASE_URL=/api NOVA_API_PROXY_TARGET=http://127.0.0.1:5218
 logdir="$PWD/.runtime"

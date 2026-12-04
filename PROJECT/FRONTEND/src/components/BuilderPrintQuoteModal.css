@@ -1,0 +1,250 @@
+/* ==========================================================================
+   COMPACT 1-PAGE A4 PRINT QUOTE PREVIEW MODAL
+   ========================================================================== */
+
+.bpq-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  background: rgba(15, 23, 42, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.bpq-modal {
+  width: 100%;
+  max-width: 860px;
+  max-height: 90vh;
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.bpq-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #f9fafb;
+}
+
+.bpq-topbar h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.bpq-topbar p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.bpq-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bpq-btn-print {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: none;
+  background: #d70018;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bpq-btn-print:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.bpq-btn-print:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bpq-btn-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bpq-btn-close:hover {
+  border-color: #d70018;
+  color: #d70018;
+}
+
+.bpq-body {
+  padding: 18px;
+  overflow-y: auto;
+  background: #f3f4f6;
+}
+
+.bpq-empty {
+  padding: 24px;
+  text-align: center;
+  background: #ffffff;
+  border-radius: 10px;
+  color: #4b5563;
+  font-size: 14px;
+}
+
+.bpq-paper {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.bpq-paper-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #d70018;
+  margin-bottom: 12px;
+}
+
+.bpq-brand {
+  font-size: 18px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.bpq-brand span {
+  color: #d70018;
+}
+
+.bpq-brand-sub {
+  font-size: 11.5px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.bpq-meta {
+  text-align: right;
+  font-size: 11.5px;
+  color: #4b5563;
+}
+
+.bpq-meta strong {
+  display: block;
+  font-size: 13px;
+  color: #111827;
+}
+
+.bpq-table-wrap {
+  overflow-x: auto;
+}
+
+.bpq-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.bpq-table th {
+  background: #f9fafb;
+  color: #111827;
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  padding: 8px 8px;
+  border: 1px solid #e5e7eb;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.bpq-table td {
+  padding: 7px 8px;
+  border: 1px solid #e5e7eb;
+  vertical-align: middle;
+}
+
+.bpq-table .is-center {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bpq-table .is-right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bpq-table .is-bold {
+  font-weight: 700;
+  color: #111827;
+}
+
+.bpq-slot {
+  font-weight: 700;
+  color: #374151;
+  white-space: nowrap;
+}
+
+.bpq-name {
+  font-weight: 600;
+  color: #111827;
+}
+
+.bpq-sku {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.bpq-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.bpq-tech {
+  font-size: 12px;
+  color: #374151;
+  line-height: 1.5;
+}
+
+.bpq-total {
+  text-align: right;
+}
+
+.bpq-total small {
+  display: block;
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.bpq-total strong {
+  font-size: 19px;
+  color: #d70018;
+  font-weight: 800;
+}

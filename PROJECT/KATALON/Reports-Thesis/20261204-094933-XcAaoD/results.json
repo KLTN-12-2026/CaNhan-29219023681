@@ -1,0 +1,166 @@
+[
+  {
+    "id": "01_Guest",
+    "script": "01_Guest",
+    "variables": {},
+    "startedAt": "2026-12-04T09:49:34.959318+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/login?returnUrl=%2Fcheckout",
+    "screenshot": "01-01_Guest/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:49:41.743380+07:00",
+    "seconds": 6.78
+  },
+  {
+    "id": "02_Catalog",
+    "script": "02_Catalog",
+    "variables": {},
+    "startedAt": "2026-12-04T09:49:41.764722+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/compare",
+    "screenshot": "02-02_Catalog/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:49:49.323502+07:00",
+    "seconds": 7.56
+  },
+  {
+    "id": "03_Builder",
+    "script": "03_Builder",
+    "variables": {},
+    "startedAt": "2026-12-04T09:49:49.326250+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/pc-builder",
+    "screenshot": "03-03_Builder/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:49:52.071141+07:00",
+    "seconds": 2.75
+  },
+  {
+    "id": "04_AI",
+    "script": "04_AI",
+    "variables": {},
+    "startedAt": "2026-12-04T09:49:52.072704+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/",
+    "screenshot": "04-04_AI/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:49:57.389550+07:00",
+    "seconds": 5.32
+  },
+  {
+    "id": "05_Customer",
+    "script": "05_Customer",
+    "variables": {},
+    "startedAt": "2026-12-04T09:49:57.390945+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/admin/users",
+    "screenshot": "05-05_Customer/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:50:16.563579+07:00",
+    "seconds": 19.17
+  },
+  {
+    "id": "06_Staff",
+    "script": "06_Staff",
+    "variables": {},
+    "startedAt": "2026-12-04T09:50:16.566714+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/staff/support",
+    "screenshot": "06-06_Staff/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:50:21.436427+07:00",
+    "seconds": 4.87
+  },
+  {
+    "id": "07_Manager",
+    "script": "07_Manager",
+    "variables": {},
+    "startedAt": "2026-12-04T09:50:21.438105+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/manager/reports",
+    "screenshot": "07-07_Manager/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:50:26.675630+07:00",
+    "seconds": 5.24
+  },
+  {
+    "id": "08_Admin",
+    "script": "08_Admin",
+    "variables": {},
+    "startedAt": "2026-12-04T09:50:26.677208+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/admin/system",
+    "screenshot": "08-08_Admin/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:50:31.101960+07:00",
+    "seconds": 4.43
+  },
+  {
+    "id": "CPU-01",
+    "script": "09_ExcelCatalog",
+    "variables": {
+      "caseId": "CPU-01",
+      "category": "CPU",
+      "maxPrice": "5000000",
+      "expected": "HAS_RESULTS"
+    },
+    "startedAt": "2026-12-04T09:50:31.108395+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/category/CPU?maxPrice=5000000",
+    "screenshot": "09-CPU-01/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:50:32.777478+07:00",
+    "seconds": 1.67
+  },
+  {
+    "id": "RAM-01",
+    "script": "09_ExcelCatalog",
+    "variables": {
+      "caseId": "RAM-01",
+      "category": "RAM",
+      "maxPrice": "2000000",
+      "expected": "HAS_RESULTS"
+    },
+    "startedAt": "2026-12-04T09:50:32.780088+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/category/RAM?maxPrice=2000000",
+    "screenshot": "10-RAM-01/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:50:34.117271+07:00",
+    "seconds": 1.34
+  },
+  {
+    "id": "PC-01",
+    "script": "09_ExcelCatalog",
+    "variables": {
+      "caseId": "PC-01",
+      "category": "PC Gaming",
+      "maxPrice": "14999999",
+      "expected": "HAS_RESULTS"
+    },
+    "startedAt": "2026-12-04T09:50:34.118977+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/category/PC%20Gaming?maxPrice=14999999",
+    "screenshot": "11-PC-01/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:50:35.652168+07:00",
+    "seconds": 1.53
+  },
+  {
+    "id": "CPU-02",
+    "script": "09_ExcelCatalog",
+    "variables": {
+      "caseId": "CPU-02",
+      "category": "CPU",
+      "maxPrice": "1000",
+      "expected": "EMPTY"
+    },
+    "startedAt": "2026-12-04T09:50:35.653675+07:00",
+    "browser": "158.0.8127.108",
+    "url": "http://127.0.0.1:5188/category/CPU?maxPrice=1000",
+    "screenshot": "12-CPU-02/final.png",
+    "status": "PASS",
+    "finishedAt": "2026-12-04T09:50:36.670334+07:00",
+    "seconds": 1.02
+  }
+]

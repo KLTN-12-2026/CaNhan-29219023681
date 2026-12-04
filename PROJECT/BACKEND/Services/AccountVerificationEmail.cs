@@ -19,12 +19,16 @@ public sealed class AccountVerificationEmail(IConfiguration configuration, IHost
     {
         if (UsesDevelopmentCode) return;
 
-        using var message = new MailMessage(SmtpFrom!, recipient, subject,
-            $"Mã xác thực NOVA PC của bạn là {code}. Mã có hiệu lực trong 10 phút.")
+        using var message = new MailMessage
         {
+            From = new MailAddress(SmtpFrom!, ReadSetting("DisplayName") ?? "NOVA PC"),
+            Subject = subject,
+            Body = $"Mã xác thực NOVA PC của bạn là {code}. Mã có hiệu lực trong 10 phút.",
+            IsBodyHtml = false,
             SubjectEncoding = Encoding.UTF8,
             BodyEncoding = Encoding.UTF8,
         };
+        message.To.Add(recipient);
         using var client = new SmtpClient(SmtpHost!, configuration.GetValue("Smtp:Port", 587))
         {
             EnableSsl = configuration.GetValue("Smtp:EnableSsl", true),

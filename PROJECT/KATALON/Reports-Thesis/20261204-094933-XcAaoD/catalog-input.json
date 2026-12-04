@@ -1,0 +1,26 @@
+[
+  {
+    "caseId": "CPU-01",
+    "category": "CPU",
+    "maxPrice": "5000000",
+    "expected": "HAS_RESULTS"
+  },
+  {
+    "caseId": "RAM-01",
+    "category": "RAM",
+    "maxPrice": "2000000",
+    "expected": "HAS_RESULTS"
+  },
+  {
+    "caseId": "PC-01",
+    "category": "PC Gaming",
+    "maxPrice": "14999999",
+    "expected": "HAS_RESULTS"
+  },
+  {
+    "caseId": "CPU-02",
+    "category": "CPU",
+    "maxPrice": "1000",
+    "expected": "EMPTY"
+  }
+]
