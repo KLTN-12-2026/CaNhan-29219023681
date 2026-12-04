@@ -65,6 +65,10 @@ export async function request(path, options = {}, _retried = false) {
   if (!apiBaseUrl) return null;
 
   let response;
+  // Render's free API may need 50+ seconds to wake from an idle state. Give
+  // authentication flows enough time to complete instead of aborting POSTs
+  // after the generic 20-second request limit.
+  const requestTimeoutMs = options.timeoutMs ?? (path.startsWith("/v1/auth/") ? 90_000 : 20_000);
   try {
     const accessToken = sessionStorage.getItem("nova-access-token");
     response = await fetchWithTimeout(
@@ -79,7 +83,7 @@ export async function request(path, options = {}, _retried = false) {
           ...options.headers,
         },
       },
-      options.timeoutMs ?? 20000,
+      requestTimeoutMs,
     );
   } catch (error) {
     if (error?.name === "AbortError" && options.signal?.aborted) throw error;
