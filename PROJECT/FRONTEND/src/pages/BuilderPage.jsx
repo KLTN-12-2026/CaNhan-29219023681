@@ -22,6 +22,22 @@ const BUILDER_CATEGORIES = [
   { id: "Monitor", shortLabel: "Màn hình", label: "Màn hình", icon: "🖥", defaultName: "", defaultPrice: 0, defaultWarranty: "—" },
 ];
 
+function matchesBuilderCategory(product, categoryId) {
+  const type = (product.type || "").toLowerCase();
+  const category = (product.category || "").toLowerCase();
+  if (categoryId === "CPU") return type === "cpu" || category === "cpu";
+  if (categoryId === "SSD") return ["ssd", "hdd"].includes(type) || ["ssd", "hdd"].includes(category);
+  if (categoryId === "Monitor") {
+    if (type === "vga" || category.includes("card màn hình")) return false;
+    return type.includes("màn hình") || type.includes("monitor") || category.includes("màn hình") || category.includes("monitor");
+  }
+  if (categoryId === "VGA") return type.includes("vga") || category.includes("card màn hình") || category.includes("vga");
+  if (categoryId === "PSU") return type.includes("psu") || category.includes("nguồn");
+  if (categoryId === "Cooling") return type.includes("cool") || category.includes("tản nhiệt");
+  const query = categoryId.toLowerCase();
+  return type.includes(query) || category.includes(query);
+}
+
 function normalizeBuilderParts(parts) {
   if (!parts || typeof parts !== "object" || Array.isArray(parts)) return {};
   const normalized = { ...parts };
@@ -38,6 +54,7 @@ export function BuilderPage() {
   const apiEnabled = isApiConfigured();
   const [products, setProducts] = useState(apiEnabled ? [] : fallbackProducts);
   const [catalogError, setCatalogError] = useState("");
+  const [catalogLoading, setCatalogLoading] = useState(apiEnabled);
 
   useEffect(() => {
     if (!apiEnabled) return undefined;
@@ -46,10 +63,14 @@ export function BuilderPage() {
       .then((res) => {
         if (active && Array.isArray(res?.items)) {
           setProducts(res.items);
+          setCatalogLoading(false);
         }
       })
       .catch((error) => {
-        if (active) setCatalogError(error.message);
+        if (active) {
+          setCatalogError(error.message);
+          setCatalogLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -288,29 +309,7 @@ export function BuilderPage() {
   const rawModalPool = useMemo(() => {
     if (!activeCategoryModal) return [];
     const cat = BUILDER_CATEGORIES.find((c) => c.id === activeCategoryModal);
-    const catQuery = activeCategoryModal.toLowerCase();
-
-    let pool = products.filter((p) => {
-      const pType = (p.type || "").toLowerCase();
-      const pCat = (p.category || "").toLowerCase();
-      if (activeCategoryModal === "CPU") return pType === "cpu" || pCat === "cpu";
-      if (activeCategoryModal === "SSD") return ["ssd", "hdd"].includes(pType) || ["ssd", "hdd"].includes(pCat);
-      if (activeCategoryModal === "Monitor") {
-        if (pType === "vga" || pCat.includes("card màn hình")) return false;
-        return pType.includes("màn hình") || pType.includes("monitor") ||
-          pCat.includes("màn hình") || pCat.includes("monitor");
-      }
-      if (activeCategoryModal === "VGA") {
-        return pType.includes("vga") || pCat.includes("card màn hình") || pCat.includes("vga");
-      }
-      if (activeCategoryModal === "PSU") {
-        return pType.includes("psu") || pCat.includes("nguồn");
-      }
-      if (activeCategoryModal === "Cooling") {
-        return pType.includes("cool") || pCat.includes("tản nhiệt");
-      }
-      return pType.includes(catQuery) || pCat.includes(catQuery);
-    });
+    let pool = products.filter((product) => matchesBuilderCategory(product, activeCategoryModal));
 
     if (!apiEnabled && pool.length < 3) {
       pool = [
@@ -433,8 +432,9 @@ export function BuilderPage() {
               const lineTotal = isSelected ? (part.price || 0) * (part.quantity || 1) : 0;
               const isCatalogProduct = Boolean(part && products.some((p) => p.id === part.id));
 
-              return (
-                <div
+              const availableCount = products.filter((product) => matchesBuilderCategory(product, cat.id) && product.inStock !== 0).length;
+
+              return <div
                   key={cat.id}
                   className={`p6-part-row ${isSelected ? "is-selected" : ""}`}
                 >
@@ -453,7 +453,7 @@ export function BuilderPage() {
                         className="p6-btn-select"
                         onClick={() => openCategoryModal(cat.id)}
                       >
-                        <span>+</span> Chọn {cat.shortLabel}
+                        <span>+</span> {catalogLoading ? "Đang tải linh kiện…" : `Chọn ${cat.shortLabel} · ${availableCount} sản phẩm`}
                       </button>
                     ) : (
                       <div className="p6-selected-item">
@@ -546,8 +546,7 @@ export function BuilderPage() {
                       </div>
                     )}
                   </div>
-                </div>
-              );
+                </div>;
             })}
           </section>
 
