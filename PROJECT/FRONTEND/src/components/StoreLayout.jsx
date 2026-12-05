@@ -502,7 +502,7 @@ export function StoreLayout() {
           <div className="p1-footer-col">
             <h4>THÔNG TIN CỬA HÀNG &amp; SHOWROOM</h4>
             <p className="p1-footer-brand-desc">
-              <strong>PCSTORE / NOVA PC</strong> — Chuyên cung cấp PC Gaming, PC Đồ họa Workstation, Linh kiện chính hãng và tư vấn cấu hình chuyên sâu.
+              <strong>PCSTORE.VN</strong> — Chuyên cung cấp PC Gaming, PC Đồ họa Workstation, Linh kiện chính hãng và tư vấn cấu hình chuyên sâu.
             </p>
             <ul className="p1-footer-list">
               <li><strong>Showroom Hà Nội:</strong> 377–379 Trương Định, Hoàng Mai</li>
@@ -583,7 +583,7 @@ export function StoreLayout() {
 
         <div className="p1-footer-bottom">
           <div className="p1-container p1-footer-bottom-inner">
-            <span>© 2026 PCSTORE / NOVA PC. Bảo lưu mọi quyền.</span>
+            <span>© 2026 PCSTORE.VN. Bảo lưu mọi quyền.</span>
             <span>Cam kết 100% linh kiện chính hãng · Xuất hóa đơn VAT đầy đủ</span>
           </div>
         </div>

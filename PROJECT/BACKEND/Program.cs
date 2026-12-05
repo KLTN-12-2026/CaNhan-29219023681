@@ -249,7 +249,7 @@ async Task<IResult> HandleRegisterAsync(
     await db.SaveChangesAsync(cancellationToken);
 
     var otpCode = await SendAccountCodeAsync(otpStore, verificationEmail, logger,
-        $"register:{user.Id}", email, "Mã kích hoạt tài khoản NOVA PC", cancellationToken);
+        $"register:{user.Id}", email, "Mã kích hoạt tài khoản PCSTORE", cancellationToken);
     if (otpCode is null)
     {
         return Results.Json(new ApiResponse<object>(false, "Chưa gửi được mã. Hãy dùng chức năng gửi lại mã kích hoạt.", new { pendingVerification = true }),
@@ -351,7 +351,7 @@ app.MapPost("/api/v1/auth/resend-otp", async (
     if (!verificationEmail.IsAvailable) return VerificationEmailUnavailable();
 
     var otpCode = await SendAccountCodeAsync(otpStore, verificationEmail, logger,
-        $"register:{user.Id}", email, "Mã kích hoạt tài khoản NOVA PC", cancellationToken);
+        $"register:{user.Id}", email, "Mã kích hoạt tài khoản PCSTORE", cancellationToken);
     if (otpCode is null) return VerificationEmailUnavailable();
 
     return Results.Ok(ApiResponse<RegisterPendingDto>.Ok(
@@ -377,7 +377,7 @@ app.MapPost("/api/v1/auth/forgot-password", async (
     if (user is not null)
     {
         otp = await SendAccountCodeAsync(otpStore, verificationEmail, logger, PasswordResetKey(user),
-            email, "Mã đặt lại mật khẩu NOVA PC", cancellationToken, TimeSpan.FromMinutes(1));
+            email, "Mã đặt lại mật khẩu PCSTORE", cancellationToken, TimeSpan.FromMinutes(1));
     }
 
     return Results.Ok(ApiResponse<RegisterPendingDto>.Ok(
@@ -1022,7 +1022,7 @@ app.MapDelete("/api/v1/users/addresses/{id:guid}", async (
     return Results.Ok(ApiResponse<object>.Ok(new { deletedId = id }, "Đã xóa địa chỉ nhận hàng."));
 }).RequireAuthorization();
 
-app.MapGet("/", () => Results.Ok(ApiResponse<object>.Ok(new { service = "NOVA PC API", status = "running", health = "/api/health" })));
+app.MapGet("/", () => Results.Ok(ApiResponse<object>.Ok(new { service = "PCSTORE API", status = "running", health = "/api/health" })));
 app.MapGet("/api/health", () => Results.Ok(ApiResponse<object>.Ok(new { status = "healthy" })));
 
 app.MapGet("/api/categories", async (ApplicationDbContext db, CancellationToken cancellationToken) =>
@@ -3211,7 +3211,7 @@ app.MapGet("/api/v1/admin/ai/finetune/export", async (ApplicationDbContext db, C
         messages = new[] { new { role = "user", content = item.Prompt }, new { role = "assistant", content = item.Completion } },
     }));
     return Results.File(Encoding.UTF8.GetBytes(string.Concat(lines.Select(line => line + "\n"))),
-        "application/jsonl", "nova-ai-dataset.jsonl");
+        "application/jsonl", "pcstore-ai-dataset.jsonl");
 }).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
 
 // ============================================================================
@@ -4314,7 +4314,7 @@ app.MapPost("/api/assembly-requests", async (
         CatalogMapper.DecimalToLong(assemblyRequest.PartsEstimate),
         CatalogMapper.DecimalToLong(assemblyRequest.ServiceFee),
         assemblyRequest.CreatedAt);
-    return Results.Ok(ApiResponse<AssemblyRequestCreatedDto>.Ok(result, "Đã nhận yêu cầu lắp ráp. NOVA PC sẽ liên hệ tư vấn."));
+    return Results.Ok(ApiResponse<AssemblyRequestCreatedDto>.Ok(result, "Đã nhận yêu cầu lắp ráp. PCSTORE sẽ liên hệ tư vấn."));
 }).RequireRateLimiting("chat");
 
 app.MapGet("/api/me/assembly-requests", async (
@@ -4849,9 +4849,9 @@ static ShippingTrackDto BuildShippingTrack(Order order)
             order.Status == OrderStatus.Cancelled && !string.IsNullOrWhiteSpace(order.CancelReason)
                 ? order.CancelReason
                 : "Trạng thái do cửa hàng cập nhật.",
-            "NOVA PC"));
+            "PCSTORE"));
     }
-    events.Add(new(order.CreatedAt, "Đã đặt hàng", "NOVA PC đã tiếp nhận đơn hàng.", "NOVA PC"));
+    events.Add(new(order.CreatedAt, "Đã đặt hàng", "PCSTORE đã tiếp nhận đơn hàng.", "PCSTORE"));
     return new ShippingTrackDto(order.TrackingCode, null, ToStatusCode(order.Status), status, events);
 }
 
@@ -5226,7 +5226,7 @@ static async Task<(string Reply, IReadOnlyList<Product> Suggestions)> BuildChatA
     }
     else if (ContainsAny(normalized, "bảo hành", "đổi trả", "đổi hàng"))
     {
-        reply = "Thông tin bảo hành được ghi theo từng sản phẩm và chính sách của hãng. Bạn hãy mở trang chi tiết sản phẩm để xem thông số; nếu cần kiểm tra trường hợp cụ thể, hãy liên hệ đội ngũ NOVA trước khi đặt hàng.";
+        reply = "Thông tin bảo hành được ghi theo từng sản phẩm và chính sách của hãng. Bạn hãy mở trang chi tiết sản phẩm để xem thông số; nếu cần kiểm tra trường hợp cụ thể, hãy liên hệ đội ngũ PCSTORE trước khi đặt hàng.";
         suggestions = await GetPopularProductsAsync(db, cancellationToken);
     }
     else if (ContainsAny(normalized, "tương thích", "socket", "lắp được", "lắp cùng"))

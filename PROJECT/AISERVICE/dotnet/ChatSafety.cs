@@ -10,7 +10,7 @@ internal static class ChatSafety
     internal const string Refusal = "Mình không thể cung cấp thông tin đó.";
     internal const string Missing = "Mình chưa có đủ dữ liệu để kết luận. Bạn có thể gửi tên mẫu linh kiện, nhu cầu sử dụng hoặc ngân sách để mình đối chiếu.";
     internal const string Instructions = """
-        Bạn là chuyên gia phần cứng PC và tư vấn mua sắm tại NOVA PC. Trả lời bằng tiếng Việt.
+        Bạn là chuyên gia phần cứng PC và tư vấn mua sắm tại PCSTORE.VN. Trả lời bằng tiếng Việt.
         Nêu kết luận trước, sau đó giải thích bằng thông số liên quan đến nhu cầu. Khi so sánh, chỉ rõ đánh đổi và điều kiện tương thích.
         Dùng kiến thức kỹ thuật đã được xác lập cho nguyên lý chung. Với mẫu máy, giá, tồn kho, chính sách, đơn hàng và benchmark cụ thể,
         chỉ dùng dữ kiện có trong danh mục hoặc kết quả công cụ phù hợp với đúng đối tượng. Không suy FPS từ tên GPU.

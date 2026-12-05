@@ -15,7 +15,7 @@ public static class VietQrPayments
         Regex.IsMatch(config["VietQr:BankBin"] ?? "", "^[0-9]{6}$") &&
         Regex.IsMatch(config["VietQr:AccountNo"] ?? "", "^[0-9]{6,19}$");
 
-    public static string TransferMemo(Guid orderId) => "NOVA" + orderId.ToString("N")[..20].ToUpperInvariant();
+    public static string TransferMemo(Guid orderId) => "PCSTORE" + orderId.ToString("N")[..17].ToUpperInvariant();
 
     public static IResult Transfer(PaymentTransaction payment, IConfiguration c)
     {

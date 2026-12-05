@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 const PAGE_CONTENT = {
   about: {
-    badge: "VỀ HỆ THỐNG PCSTORE / NOVA PC",
+    badge: "VỀ HỆ THỐNG PCSTORE.VN",
     title: "Hệ thống bán lẻ PC Gaming, Workstation & Linh kiện chính hãng",
     subtitle:
       "PCSTORE.VN cung cấp giải pháp phần cứng tối ưu cho Game thủ, Nhà sáng tạo nội dung, Kỹ sư AI/3D và Doanh nghiệp trên toàn quốc.",

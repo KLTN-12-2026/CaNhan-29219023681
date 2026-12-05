@@ -161,7 +161,7 @@ export function AiBuilderPage() {
     }
 
     if (requirements.trim()) {
-      setMessage("Hãy kết nối máy chủ NOVA PC để lọc yêu cầu riêng theo kho thực tế.");
+      setMessage("Hãy kết nối máy chủ PCSTORE để lọc yêu cầu riêng theo kho thực tế.");
       setIsLoading(false);
       return;
     }
@@ -377,7 +377,7 @@ export function AiBuilderPage() {
             <div className="ai-result-card">
               <div className="ai-result-heading">
                 <h2>Linh kiện đề xuất để mua</h2>
-                <p>{apiEnabled ? "Linh kiện đang có trong kho NOVA PC" : "Linh kiện từ danh mục demo"}</p>
+                <p>{apiEnabled ? "Linh kiện đang có trong kho PCSTORE" : "Linh kiện từ danh mục demo"}</p>
               </div>
               {result.required?.length > 0 && <p><strong>Bắt buộc</strong> · {result.required.join(" · ")}</p>}
               {result.preferred?.length > 0 && <p><strong>Ưu tiên nếu có</strong> · {result.preferred.join(" · ")}</p>}

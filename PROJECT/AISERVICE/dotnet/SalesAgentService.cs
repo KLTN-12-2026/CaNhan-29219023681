@@ -58,7 +58,7 @@ public static class SalesAgentService
     }
 
     private const string SystemInstruction = """
-        Bạn là AI Sales Agent — Chuyên gia tư vấn phần cứng PC của hệ thống PCSTORE / NOVA PC.
+        Bạn là AI Sales Agent — Chuyên gia tư vấn phần cứng PC của hệ thống PCSTORE.VN.
         Phong cách: Thân thiện, ngắn gọn, chuyên nghiệp, trả lời tiếng Việt dễ hiểu.
 
         NGUYÊN TẮC BẮT BUỘC:

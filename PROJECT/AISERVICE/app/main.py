@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="NOVA PC AI Builder", version="1.0.0")
+app = FastAPI(title="PCSTORE AI Builder", version="1.0.0")
 
 CATALOG = json.loads((Path(__file__).resolve().parents[2] / "DATABASE/demo/recommendations.json").read_text(encoding="utf-8"))
 

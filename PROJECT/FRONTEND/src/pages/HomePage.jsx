@@ -49,7 +49,7 @@ const HERO_SIDE_BANNERS = [
   },
   {
     tag: "KHUYẾN MÃI",
-    title: "Mã ưu đãi NOVA PC",
+    title: "Mã ưu đãi PCSTORE",
     sub: "Xem điều kiện áp dụng",
     to: "/promotions",
     tone: "is-crimson",

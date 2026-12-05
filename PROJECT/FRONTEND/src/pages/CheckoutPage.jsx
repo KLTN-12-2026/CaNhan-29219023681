@@ -561,7 +561,7 @@ export function CheckoutPage() {
                     id="checkout-voucher-input"
                     type="text"
                     value={voucherCode}
-                    placeholder="Nhập mã giảm giá (VD: NOVA500)"
+                    placeholder="Nhập mã giảm giá (VD: PCSTORE500)"
                     aria-label="Mã giảm giá"
                     disabled={checkingVoucher || isSubmitting}
                     onChange={(e) => setVoucherCode(e.target.value)}

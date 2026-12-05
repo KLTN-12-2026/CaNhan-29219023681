@@ -27,7 +27,7 @@ export function PromotionsPage() {
             ...promotion,
             id: demo?.id || promotion.code,
             title: demo?.title || promotion.code,
-            eyebrow: demo?.eyebrow || "NOVA PC · DEAL ĐANG DIỄN RA",
+            eyebrow: demo?.eyebrow || "PCSTORE · DEAL ĐANG DIỄN RA",
             label: demo?.label || "ƯU ĐÃI",
             theme: demo?.theme || "campaign-orange",
             href: demo?.href || "/products",
@@ -64,8 +64,8 @@ export function PromotionsPage() {
     <div className="container page-wrap promotions-page">
       <div className="breadcrumbs"><Link to="/">Trang chủ</Link><span>/</span><span>Khuyến mãi</span></div>
       <section className="promotions-hero">
-        <div className="promo-hero-copy"><span className="builder-label">NOVA PC · ƯU ĐÃI ĐANG DIỄN RA</span><h1>Deal tốt cho<br /><span>setup chất</span></h1><p>Săn ưu đãi linh kiện, cấu hình PC và dịch vụ lắp ráp chính hãng.</p><a className="button-primary" href="#deal-list">Khám phá chương trình ↓</a></div>
-        <div className="promo-ticket"><span>VOUCHER</span><strong>ƯU ĐÃI<br />NOVA PC</strong></div>
+        <div className="promo-hero-copy"><span className="builder-label">PCSTORE · ƯU ĐÃI ĐANG DIỄN RA</span><h1>Deal tốt cho<br /><span>setup chất</span></h1><p>Săn ưu đãi linh kiện, cấu hình PC và dịch vụ lắp ráp chính hãng.</p><a className="button-primary" href="#deal-list">Khám phá chương trình ↓</a></div>
+        <div className="promo-ticket"><span>VOUCHER</span><strong>ƯU ĐÃI<br />PCSTORE</strong></div>
         <div className="promotions-orbit" />
       </section>
       {apiMessage && <div className="api-notice">{apiMessage}</div>}
@@ -91,7 +91,7 @@ export function PromotionsPage() {
         {catalogError && <p role="alert">{catalogError}</p>}
         <div className="product-grid">{catalog.filter((product) => product.inStock > 0 && product.oldPrice > product.price).slice(0, 4).map((product) => <ProductCard key={product.id} product={product} />)}</div>
       </section>
-      <section className="promotion-assembly-cta"><div><span className="builder-label">NOVA BUILD CARE</span><h2>Đã chọn đủ linh kiện?<br /><span>Để NOVA lắp ráp giúp bạn.</span></h2><p>Đi dây gọn đẹp, kiểm tra nhiệt độ và test máy trước khi bàn giao.</p></div><Link to="/pc-assembly" className="button-primary">Đặt lịch lắp ráp →</Link></section>
+      <section className="promotion-assembly-cta"><div><span className="builder-label">PCSTORE BUILD CARE</span><h2>Đã chọn đủ linh kiện?<br /><span>Để PCSTORE lắp ráp giúp bạn.</span></h2><p>Đi dây gọn đẹp, kiểm tra nhiệt độ và test máy trước khi bàn giao.</p></div><Link to="/pc-assembly" className="button-primary">Đặt lịch lắp ráp →</Link></section>
     </div>
   );
 }

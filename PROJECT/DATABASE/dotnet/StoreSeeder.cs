@@ -311,7 +311,7 @@ public static class StoreSeeder
             new Voucher
             {
                 Id = Guid.NewGuid(),
-                Code = "NOVA5",
+                Code = "PCSTORE5",
                 DiscountPercent = 5,
                 MaxDiscount = 1_000_000,
                 MinOrderValue = 5_000_000,
@@ -321,7 +321,7 @@ public static class StoreSeeder
             new Voucher
             {
                 Id = Guid.NewGuid(),
-                Code = "NOVA500",
+                Code = "PCSTORE500",
                 DiscountPercent = 0,
                 MaxDiscount = 500_000,
                 MinOrderValue = 10_000_000,

@@ -21,9 +21,9 @@ public sealed class AccountVerificationEmail(IConfiguration configuration, IHost
 
         using var message = new MailMessage
         {
-            From = new MailAddress(SmtpFrom!, ReadSetting("DisplayName") ?? "NOVA PC"),
+            From = new MailAddress(SmtpFrom!, ReadSetting("DisplayName") ?? "PCSTORE"),
             Subject = subject,
-            Body = $"Mã xác thực NOVA PC của bạn là {code}. Mã có hiệu lực trong 10 phút.",
+            Body = $"Mã xác thực PCSTORE của bạn là {code}. Mã có hiệu lực trong 10 phút.",
             IsBodyHtml = false,
             SubjectEncoding = Encoding.UTF8,
             BodyEncoding = Encoding.UTF8,

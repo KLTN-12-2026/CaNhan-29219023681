@@ -144,7 +144,7 @@ export function AccountPage({ initialMode }) {
   const [verifyStep, setVerifyStep] = useState(forceVerifyStep);
   const [pendingRegData, setPendingRegData] = useState(
     forceVerifyStep
-      ? { fullName: "Khách hàng NOVA PC", email: "user@example.com", phone: "", password: "" }
+      ? { fullName: "Khách hàng PCSTORE", email: "user@example.com", phone: "", password: "" }
       : null,
   );
   const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
@@ -162,7 +162,7 @@ export function AccountPage({ initialMode }) {
     setMode(nextMode);
     if (forceVerifyStep) {
       setVerifyStep(true);
-      setPendingRegData((prev) => prev || { fullName: "Khách hàng NOVA PC", email: "user@example.com", phone: "", password: "" });
+      setPendingRegData((prev) => prev || { fullName: "Khách hàng PCSTORE", email: "user@example.com", phone: "", password: "" });
     }
   }, [initialMode, location.pathname, location.search, forceVerifyStep]);
 
@@ -470,7 +470,7 @@ export function AccountPage({ initialMode }) {
       return;
     }
     const targetData = pendingRegData || {
-      fullName: regFullName.trim() || "Khách hàng NOVA PC",
+      fullName: regFullName.trim() || "Khách hàng PCSTORE",
       email: regEmail.trim() || "user@example.com",
       phone: regPhone.trim() || "",
       password: regPassword,
@@ -497,7 +497,7 @@ export function AccountPage({ initialMode }) {
         window.dispatchEvent(new Event("nova-auth-changed"));
       } else {
         const nextProfile = {
-          name: targetData.fullName || "Khách hàng NOVA PC",
+          name: targetData.fullName || "Khách hàng PCSTORE",
           email: targetData.email || "user@example.com",
           phone: targetData.phone || "",
         };
@@ -776,9 +776,9 @@ export function AccountPage({ initialMode }) {
       ) : !profile ? (
         verifyStep ? (
           <section className="auth-card auth-verify-card">
-            <Link className="auth-brand" to="/" aria-label="NOVA PC trang chủ">
+            <Link className="auth-brand" to="/" aria-label="PCSTORE trang chủ">
               <span className="brand-mark">N</span>
-              <span className="brand-name">NOVA<span>PC</span><small>BUILD YOUR NEXT LEVEL</small></span>
+              <span className="brand-name">PC<span>STORE</span><small>BUILD YOUR NEXT LEVEL</small></span>
             </Link>
             <h1>Xác thực tài khoản</h1>
             <p className="auth-verify-subtitle">
@@ -1320,7 +1320,7 @@ export function AccountPage({ initialMode }) {
         ) : (
           <section className="auth-card">
             <div className="auth-brand-wireframe-box">
-              <small className="auth-wireframe-tag">NOVA PC</small>
+              <small className="auth-wireframe-tag">PCSTORE</small>
               <strong className="auth-wireframe-brand">PCSTORE</strong>
             </div>
             <h1>Khôi phục mật khẩu</h1>
@@ -1881,7 +1881,7 @@ function AccountManagerDashboard({
               )}
             </div>
             <div className="acct-user-meta">
-              <small>Thành viên NOVA PC</small>
+              <small>Thành viên PCSTORE</small>
               <strong>{profile.name || "Nguyễn Văn A"}</strong>
             </div>
           </div>
@@ -2238,7 +2238,7 @@ function AccountManagerDashboard({
                 <h3 id="addr-modal-title">
                   {editingAddressId ? "Cập nhật địa chỉ" : "Thêm địa chỉ mới"}
                 </h3>
-                <p>Thêm địa chỉ nhận hàng mới cho tài khoản NOVA PC</p>
+                <p>Thêm địa chỉ nhận hàng mới cho tài khoản PCSTORE</p>
               </div>
               <button
                 type="button"
@@ -2367,7 +2367,7 @@ export function OrdersPage() {
         subtotal: 28500000,
         shippingFee: 45000,
         discount: 500000,
-        voucherCode: "NOVA500",
+        voucherCode: "PCSTORE500",
         customer: {
           fullName: "Nguyễn Văn A",
           phone: "0987xxxxxx",
@@ -2419,7 +2419,7 @@ export function OrdersPage() {
           {
             product: {
               id: "pc-prebuilt-01",
-              name: "Gói PC Gaming Prebuilt Nova Ultimate 01",
+              name: "Gói PC Gaming Prebuilt PCSTORE Ultimate 01",
               sku: "SKU-PC-01",
               warranty: "36 Tháng",
               price: 25000000,
@@ -2960,7 +2960,7 @@ function OrderProgress({ status }) {
   const currentStep = steps.indexOf(status);
 
   if (status === "Đã hủy") {
-    return <section className="order-expanded-panel order-tracking-panel"><h3>Tiến độ đơn hàng</h3><p className="order-cancelled-state">Đơn hàng đã được hủy.</p><small>Thông tin này phản ánh trạng thái trong NOVA PC; chưa kết nối hệ thống vận chuyển bên ngoài.</small></section>;
+    return <section className="order-expanded-panel order-tracking-panel"><h3>Tiến độ đơn hàng</h3><p className="order-cancelled-state">Đơn hàng đã được hủy.</p><small>Thông tin này phản ánh trạng thái trong PCSTORE; chưa kết nối hệ thống vận chuyển bên ngoài.</small></section>;
   }
 
   return <section className="order-expanded-panel order-tracking-panel"><h3>Tiến độ đơn hàng</h3><ol className="order-timeline">{steps.map((step, index) => <li className={index < currentStep ? "is-complete" : index === currentStep ? "is-current" : ""} key={step}><span>{index < currentStep ? "✓" : index + 1}</span><strong>{step}</strong></li>)}</ol><small>Tiến độ xử lý theo trạng thái đơn hàng. Chưa tích hợp dữ liệu vận chuyển theo thời gian thực.</small></section>;
