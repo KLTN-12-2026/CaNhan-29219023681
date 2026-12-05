@@ -174,6 +174,17 @@ internal static class CatalogConversation
         {
             return "Mình là Trợ lý AI tư vấn phần cứng của PCSTORE. Mình có thể: (1) Tra cứu giá & thông số sản phẩm trong danh mục hiện tại, (2) So sánh linh kiện, (3) Đề xuất cấu hình PC Gaming / Đồ họa / Văn phòng theo ngân sách và kiểm tra tương thích 4 lớp.";
         }
+        if (Regex.IsMatch(text, @"\b(loai linh kien|nhung loai linh kien|danh muc|shop ban nhung gi|cua hang ban nhung gi|co nhung san pham nao)\b"))
+        {
+            var groups = catalog
+                .Where(p => p.IsActive)
+                .GroupBy(p => p.Category?.Name ?? "Sản phẩm khác")
+                .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(group => $"{group.Key} ({group.Count()})")
+                .ToArray();
+            if (groups.Length > 0)
+                return $"PCSTORE hiện có {catalog.Count(p => p.IsActive)} sản phẩm thuộc các nhóm: {string.Join(", ", groups)}. Bạn muốn mình tra cứu nhóm hoặc mẫu nào?";
+        }
         if (Regex.IsMatch(text, @"\b(tai sao|vi sao|ly do|giai thich)\b")) return null;
         if (previous.Count > 0 && Regex.IsMatch(text, @"\b(cau hinh nay|bo nay|vua (?:chon|goi y)|tong (?:gia|tien)|may nay)\b"))
         {

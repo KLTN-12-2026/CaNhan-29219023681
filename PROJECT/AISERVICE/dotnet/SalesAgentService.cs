@@ -205,8 +205,17 @@ public static class SalesAgentService
             if (answer is not null) return answer;
             var ids = await CatalogRetrieval.FindAsync(db, prompt, ct);
             var matches = ids.Take(4).Join(catalog, id => id, p => p.Id, (_, p) => p);
-            return await LocalChat.Answer(prompt, recentMessages.ToArray(), lastAnswer, matches, previous, config, ct)
-                ?? "Trợ lý chưa thể trả lời câu hỏi này lúc này. Bạn có thể thử lại hoặc liên hệ cửa hàng ở mục Hỗ trợ.";
+            var localAnswer = await LocalChat.Answer(prompt, recentMessages.ToArray(), lastAnswer, matches, previous, config, ct);
+            if (!string.IsNullOrWhiteSpace(localAnswer)) return localAnswer;
+            var products = matches.DistinctBy(product => product.Id).Take(3).ToArray();
+            if (products.Length > 0)
+            {
+                var choices = products.Select(product =>
+                    $"{product.Name} — {product.Price:N0} ₫. {string.Join(", ", CatalogMapper.Read(product).Specs.Take(2))}");
+                return "Mình tìm thấy một số sản phẩm liên quan trong danh mục: " + string.Join("\n", choices) +
+                    "\nBạn muốn mình so sánh hoặc kiểm tra thông số mẫu nào?";
+            }
+            return "Mình chưa có đủ dữ liệu để kết luận câu này. Mình có thể tra giá, tồn kho, thông số, so sánh linh kiện và tư vấn cấu hình từ danh mục PCSTORE; bạn hãy nêu tên sản phẩm hoặc nhu cầu cụ thể nhé.";
         }
 
         // 1. Gather hidden cart context (DB cart if logged in + client cart IDs)
@@ -243,6 +252,7 @@ public static class SalesAgentService
         var model = config["Gemini:Model"] ?? "gemini-3.5-flash-lite";
         if (string.IsNullOrWhiteSpace(apiKey))
         {
+            Console.WriteLine("[SalesAgent] Gemini key is not configured; using offline catalog fallback.");
             var offline = await FallbackAnswer();
             await StreamChunks(offline, emitEvent);
             return new SalesAgentResult(offline, null, [], [], null, []);
