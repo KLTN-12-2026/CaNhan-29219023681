@@ -845,7 +845,7 @@ export function AccountPage({ initialMode }) {
               <div className="p2-auth-brand-col">
                 <div className="p2-auth-brand-top">
                   <Link to="/" className="p2-auth-logo" aria-label="PCSTORE trang chủ">
-                    <span className="p2-auth-logo-mark">NC</span>
+                    <span className="p2-auth-logo-mark">PCS</span>
                     <span className="p2-auth-logo-text">
                       PCSTORE<span>.VN</span>
                       <small>PC GAMING • WORKSTATION</small>
@@ -1012,7 +1012,7 @@ export function AccountPage({ initialMode }) {
               <div className="p3-auth-brand-col">
                 <div className="p3-auth-brand-top">
                   <Link to="/" className="p2-auth-logo" aria-label="PCSTORE trang chủ">
-                    <span className="p2-auth-logo-mark">NC</span>
+                    <span className="p2-auth-logo-mark">PCS</span>
                     <span className="p2-auth-logo-text">
                       PCSTORE<span>.VN</span>
                       <small>PC GAMING • WORKSTATION</small>

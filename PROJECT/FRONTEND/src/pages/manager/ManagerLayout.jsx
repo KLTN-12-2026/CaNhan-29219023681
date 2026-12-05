@@ -56,7 +56,7 @@ export function ManagerLayout() {
       <aside className={`stf-sidebar ${mobileMenuOpen ? "is-open" : ""}`} aria-label="Điều hướng Quản lý">
         <div className="stf-sidebar-head">
           <div className="stf-brand-row">
-            <span className="stf-brand-logo">NC</span>
+            <span className="stf-brand-logo">PCS</span>
             <div>
               <div className="stf-brand-name">PCSTORE.VN</div>
               <span className="stf-workspace-tag">MANAGER WORKSPACE</span>

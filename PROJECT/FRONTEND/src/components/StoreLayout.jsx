@@ -188,14 +188,15 @@ export function StoreLayout() {
                     <circle cx="20" cy="20" r="14.5" stroke="rgba(255,255,255,0.45)" strokeWidth="1.2" />
                     <text
                       x="20"
-                      y="25"
+                      y="24"
                       textAnchor="middle"
                       fill="#FFFFFF"
-                      fontSize="14"
+                      fontSize="11.5"
                       fontWeight="900"
+                      letterSpacing="-0.3"
                       fontFamily="system-ui, -apple-system, sans-serif"
                     >
-                      NC
+                      PCS
                     </text>
                   </svg>
                 </span>
