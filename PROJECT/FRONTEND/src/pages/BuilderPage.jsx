@@ -1,3 +1,4 @@
+import { CategoryIcon } from "../components/CategoryIcon.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { products as fallbackProducts } from "@catalog/products.js";
@@ -11,15 +12,15 @@ import { BuilderPrintQuoteModal } from "../components/BuilderPrintQuoteModal.jsx
 import { formatPrice, readStorage, writeStorage } from "../utils/format.js";
 
 const BUILDER_CATEGORIES = [
-  { id: "CPU", shortLabel: "CPU", label: "Bộ vi xử lý (CPU)", icon: "◉", defaultName: "Intel Core i5-13400F", defaultSocket: "LGA1700", defaultTdp: 125, defaultPrice: 5290000, defaultWarranty: "36 Tháng" },
-  { id: "Mainboard", shortLabel: "Mainboard", label: "Bo mạch chủ (Mainboard)", icon: "▦", defaultName: "ASUS PRIME B760M-A WIFI DDR5", defaultSocket: "LGA1700", defaultRam: "DDR5", defaultPrice: 3890000, defaultWarranty: "36 Tháng" },
-  { id: "RAM", shortLabel: "RAM", label: "Bộ nhớ trong (RAM)", icon: "▤", defaultName: "Corsair Vengeance 32GB (2x16GB) DDR5 5600MHz", defaultRam: "DDR5", defaultPrice: 2890000, defaultWarranty: "36 Tháng" },
-  { id: "VGA", shortLabel: "VGA", label: "Card đồ họa (VGA)", icon: "▣", defaultName: "Gigabyte GeForce RTX 4060 EAGLE OC 8GB", defaultTdp: 170, defaultPrice: 8590000, defaultWarranty: "36 Tháng" },
-  { id: "SSD", shortLabel: "SSD/HDD", label: "Ổ cứng (SSD/HDD)", icon: "▭", defaultName: "Kingston KC3000 1TB NVMe PCIe Gen4 M.2", defaultPrice: 2450000, defaultWarranty: "36 Tháng" },
-  { id: "PSU", shortLabel: "Nguồn PSU", label: "Nguồn máy tính (PSU)", icon: "⚡", defaultName: "Deepcool PK650D 650W 80 Plus Bronze", defaultWattage: 650, defaultPrice: 1450000, defaultWarranty: "36 Tháng" },
-  { id: "Case", shortLabel: "Vỏ Case", label: "Vỏ máy tính (Case)", icon: "▢", defaultName: "NZXT H5 Flow All Black (Form ATX)", defaultPrice: 1950000, defaultWarranty: "24 Tháng" },
-  { id: "Cooling", shortLabel: "Tản nhiệt", label: "Tản nhiệt (Cooling)", icon: "❄", defaultName: "Thermalright Peerless Assassin 120 SE", defaultPrice: 890000, defaultWarranty: "24 Tháng" },
-  { id: "Monitor", shortLabel: "Màn hình", label: "Màn hình", icon: "🖥", defaultName: "", defaultPrice: 0, defaultWarranty: "—" },
+  { id: "CPU", shortLabel: "CPU", label: "Bộ vi xử lý (CPU)", defaultName: "Intel Core i5-13400F", defaultSocket: "LGA1700", defaultTdp: 125, defaultPrice: 5290000, defaultWarranty: "36 Tháng" },
+  { id: "Mainboard", shortLabel: "Mainboard", label: "Bo mạch chủ (Mainboard)", defaultName: "ASUS PRIME B760M-A WIFI DDR5", defaultSocket: "LGA1700", defaultRam: "DDR5", defaultPrice: 3890000, defaultWarranty: "36 Tháng" },
+  { id: "RAM", shortLabel: "RAM", label: "Bộ nhớ trong (RAM)", defaultName: "Corsair Vengeance 32GB (2x16GB) DDR5 5600MHz", defaultRam: "DDR5", defaultPrice: 2890000, defaultWarranty: "36 Tháng" },
+  { id: "VGA", shortLabel: "VGA", label: "Card đồ họa (VGA)", defaultName: "Gigabyte GeForce RTX 4060 EAGLE OC 8GB", defaultTdp: 170, defaultPrice: 8590000, defaultWarranty: "36 Tháng" },
+  { id: "SSD", shortLabel: "SSD/HDD", label: "Ổ cứng (SSD/HDD)", defaultName: "Kingston KC3000 1TB NVMe PCIe Gen4 M.2", defaultPrice: 2450000, defaultWarranty: "36 Tháng" },
+  { id: "PSU", shortLabel: "Nguồn PSU", label: "Nguồn máy tính (PSU)", defaultName: "Deepcool PK650D 650W 80 Plus Bronze", defaultWattage: 650, defaultPrice: 1450000, defaultWarranty: "36 Tháng" },
+  { id: "Case", shortLabel: "Vỏ Case", label: "Vỏ máy tính (Case)", defaultName: "NZXT H5 Flow All Black (Form ATX)", defaultPrice: 1950000, defaultWarranty: "24 Tháng" },
+  { id: "Cooling", shortLabel: "Tản nhiệt", label: "Tản nhiệt (Cooling)", defaultName: "Thermalright Peerless Assassin 120 SE", defaultPrice: 890000, defaultWarranty: "24 Tháng" },
+  { id: "Monitor", shortLabel: "Màn hình", label: "Màn hình", defaultName: "", defaultPrice: 0, defaultWarranty: "—" },
 ];
 
 function matchesBuilderCategory(product, categoryId) {
@@ -441,7 +442,7 @@ export function BuilderPage() {
                   {/* Category Name Column (~220px) */}
                   <div className="p6-part-cat-col">
                     <span className="p6-cat-num">{idx + 1}.</span>
-                    <span className="p6-cat-icon">{cat.icon}</span>
+                    <span className="p6-cat-icon"><CategoryIcon name={cat.id} /></span>
                     <strong>{cat.label}</strong>
                   </div>
 

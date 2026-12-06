@@ -1,3 +1,4 @@
+import { CategoryIcon } from "./CategoryIcon.jsx";
 import { Link, Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { categories } from "@catalog/products.js";
@@ -10,85 +11,14 @@ import "./nc-header.css";
 import { MEGA_SUBMENUS } from "./categoryMenus.js";
 
 const QUICK_NAV_ITEMS = [
-  { label: "Laptop", to: "/category/Laptop", caret: true, icon: "laptop" },
-  { label: "PC", to: "/category/PC%20Gaming", caret: true, icon: "pc" },
-  { label: "Phụ kiện", to: "/category/Gaming%20Gear", caret: false, icon: "accessories" },
-  { label: "Mini PC", to: "/category/Mini%20PC", caret: false, icon: "minipc" },
-  { label: "Linh kiện PC", to: "/category/Linh%20kiện%20PC", caret: true, icon: "parts" },
-  { label: "Màn hình", to: "/category/M%C3%A0n%20h%C3%ACnh", caret: true, icon: "monitor" },
+  { label: "Laptop", to: "/category/Laptop", caret: true, icon: "Laptop" },
+  { label: "PC", to: "/category/PC%20Gaming", caret: true, icon: "PC Gaming" },
+  { label: "Phụ kiện", to: "/category/Gaming%20Gear", caret: false, icon: "Gaming Gear" },
+  { label: "Mini PC", to: "/category/Mini%20PC", caret: false, icon: "Mini PC" },
+  { label: "Linh kiện PC", to: "/category/Linh%20kiện%20PC", caret: true, icon: "CPU" },
+  { label: "Màn hình", to: "/category/M%C3%A0n%20h%C3%ACnh", caret: true, icon: "Monitor" },
   { label: "Khuyến mại", to: "/promotions", caret: false, icon: "gift" },
 ];
-
-function NavIcon({ name }) {
-  const props = {
-    width: 15,
-    height: 15,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 2,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "aria-hidden": true,
-  };
-  switch (name) {
-    case "laptop":
-      return (
-        <svg {...props}>
-          <rect x="3" y="4" width="18" height="12" rx="2" />
-          <line x1="2" y1="20" x2="22" y2="20" />
-        </svg>
-      );
-    case "pc":
-      return (
-        <svg {...props}>
-          <rect x="6" y="2" width="12" height="20" rx="2" />
-          <circle cx="12" cy="17" r="1" fill="currentColor" />
-          <line x1="9" y1="6" x2="15" y2="6" />
-        </svg>
-      );
-    case "accessories":
-      return (
-        <svg {...props}>
-          <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
-          <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
-        </svg>
-      );
-    case "minipc":
-      return (
-        <svg {...props}>
-          <rect x="3" y="5" width="18" height="11" rx="2" />
-          <line x1="7" y1="20" x2="17" y2="20" />
-        </svg>
-      );
-    case "parts":
-      return (
-        <svg {...props}>
-          <rect x="5" y="5" width="14" height="14" rx="2" />
-          <rect x="9" y="9" width="6" height="6" />
-          <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
-        </svg>
-      );
-    case "monitor":
-      return (
-        <svg {...props}>
-          <rect x="2" y="3" width="20" height="14" rx="2" />
-          <line x1="8" y1="21" x2="16" y2="21" />
-          <line x1="12" y1="17" x2="12" y2="21" />
-        </svg>
-      );
-    case "gift":
-    default:
-      return (
-        <svg {...props}>
-          <rect x="3" y="8" width="18" height="4" rx="1" />
-          <path d="M12 8v13" />
-          <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-          <path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" />
-        </svg>
-      );
-  }
-}
 
 export function StoreLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -324,7 +254,7 @@ export function StoreLayout() {
                     )}
                     {workspaceInfo && (
                       <Link to={workspaceInfo.path} onClick={() => setAccountOpen(false)} role="menuitem" className="is-accent">
-                        <span>⚙</span> Vào Dashboard ({workspaceInfo.label})
+                        <span><CategoryIcon name="builder" /></span> Vào Dashboard ({workspaceInfo.label})
                       </Link>
                     )}
                     <Link to="/support" onClick={() => setAccountOpen(false)} role="menuitem">
@@ -395,7 +325,7 @@ export function StoreLayout() {
                       onMouseEnter={() => setActiveMega(cat.slug)}
                       onClick={() => setMenuOpen(false)}
                     >
-                      <span className="p1-mega-item-icon">{cat.icon}</span>
+                      <span className="p1-mega-item-icon"><CategoryIcon name={cat.slug} /></span>
                       <span className="p1-mega-item-label">{cat.name}</span>
                       <span className="p1-mega-arrow">›</span>
                     </Link>
@@ -405,7 +335,7 @@ export function StoreLayout() {
                     className="p1-mega-item p1-mega-highlight"
                     onClick={() => setMenuOpen(false)}
                   >
-                    <span className="p1-mega-item-icon">⚙</span>
+                    <span className="p1-mega-item-icon"><CategoryIcon name="builder" /></span>
                     <span className="p1-mega-item-label">Xây dựng cấu hình PC</span>
                     <span className="p1-mega-arrow">›</span>
                   </Link>
@@ -445,7 +375,7 @@ export function StoreLayout() {
             <nav className="nc-nav-links" aria-label="Danh mục nổi bật">
               {QUICK_NAV_ITEMS.map((item) => (
                 <Link key={item.label} to={item.to} className="nc-nav-link">
-                  <NavIcon name={item.icon} />
+                  <CategoryIcon size={15} name={item.icon} />
                   <span>{item.label}</span>
                   {item.caret && <span className="nc-nav-caret">▾</span>}
                 </Link>
@@ -468,12 +398,12 @@ export function StoreLayout() {
                   to={`/category/${encodeURIComponent(category.slug)}`}
                   onClick={() => setMenuOpen(false)}
                 >
-                  <span>{category.icon} {category.name}</span>
+                  <span><CategoryIcon name={category.slug} /> {category.name}</span>
                   <i>›</i>
                 </Link>
               ))}
               <Link to="/pc-builder" className="is-accent" onClick={() => setMenuOpen(false)}>
-                <span>🖥 Xây dựng cấu hình PC</span>
+                <span><CategoryIcon name="builder" /> Xây dựng cấu hình PC</span>
                 <i>›</i>
               </Link>
               <Link to="/ai-builder" onClick={() => setMenuOpen(false)}>

@@ -1,3 +1,4 @@
+import { CategoryIcon } from "../components/CategoryIcon.jsx";
 import { MEGA_SUBMENUS } from "../components/categoryMenus.js";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -195,11 +196,11 @@ export function HomePage() {
               to={`/category/${encodeURIComponent(cat.slug)}`}
               className="p1-mobile-cat-pill"
             >
-              <span>{cat.icon}</span> {cat.name}
+              <span><CategoryIcon name={cat.slug} /></span> {cat.name}
             </Link>
           ))}
           <Link to="/pc-builder" className="p1-mobile-cat-pill is-highlight">
-            ⚙ Build PC
+            <CategoryIcon name="builder" /> Build PC
           </Link>
         </div>
       </div>
@@ -217,7 +218,7 @@ export function HomePage() {
                   onMouseEnter={() => setHoveredCat(cat.slug)}
                 >
                   <Link to={`/category/${encodeURIComponent(cat.slug)}`} className="p1-cat-link">
-                    <span className="p1-cat-link-icon">{cat.icon}</span>
+                    <span className="p1-cat-link-icon"><CategoryIcon name={cat.slug} /></span>
                     <span className="p1-cat-link-name">{cat.name}</span>
                     <span className="p1-cat-link-arrow">›</span>
                   </Link>
@@ -225,7 +226,7 @@ export function HomePage() {
               ))}
               <li>
                 <Link to="/pc-builder" className="p1-cat-link is-builder-link">
-                  <span className="p1-cat-link-icon">⚙</span>
+                  <span className="p1-cat-link-icon"><CategoryIcon name="builder" /></span>
                   <span className="p1-cat-link-name">Xây dựng cấu hình PC</span>
                   <span className="p1-cat-link-arrow">›</span>
                 </Link>
@@ -265,7 +266,7 @@ export function HomePage() {
                   {currentSlide.cta} →
                 </Link>
                 <Link to="/pc-builder" className="p1-slide-cta-outline">
-                  ⚙ Build PC ngay
+                  <CategoryIcon name="builder" /> Build PC ngay
                 </Link>
               </div>
             </article>
