@@ -519,10 +519,16 @@ export function CheckoutPage() {
                 </div>
               </label>
               {Object.entries(onlinePayments).map(([method,label]) => {
-                const allowed = rate?.[method] && grandTotal > 0;
+                const allowed = quote?.[method] && grandTotal > 0;
+                let unavailable = "Chưa mở tại cửa hàng";
+                if (apiEnabled && !quote) {
+                  unavailable = quoteError ? "Không tải được phương thức thanh toán. Vui lòng thử lại báo phí." : "Đang kiểm tra phương thức thanh toán…";
+                } else if (quote?.[method]) {
+                  unavailable = "Không áp dụng cho số tiền này";
+                }
                 return <label key={method} className={`p7-radio-card ${paymentMethod === method ? "is-selected" : ""}`}>
                   <input type="radio" name="payment" checked={paymentMethod === method} disabled={!allowed} onChange={() => setPaymentMethod(method)}/>
-                  <div><strong>{label}</strong>{!allowed && <small>{!rate?.[method] ? "Chưa mở tại cửa hàng" : "Không áp dụng cho số tiền này"}</small>}</div>
+                  <div><strong>{label}</strong>{!allowed && <small>{unavailable}</small>}</div>
                 </label>;
               })}
             </section>

@@ -1022,7 +1022,16 @@ app.MapDelete("/api/v1/users/addresses/{id:guid}", async (
     return Results.Ok(ApiResponse<object>.Ok(new { deletedId = id }, "Đã xóa địa chỉ nhận hàng."));
 }).RequireAuthorization();
 
-app.MapGet("/", () => Results.Ok(ApiResponse<object>.Ok(new { service = "PCSTORE API", status = "running", health = "/api/health" })));
+if (app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists)
+{
+    app.UseStaticFiles();
+    app.MapFallback("/api/{**path}", () => Results.NotFound());
+    app.MapFallbackToFile("index.html");
+}
+else
+{
+    app.MapGet("/", () => Results.Ok(ApiResponse<object>.Ok(new { service = "PCSTORE API", status = "running", health = "/api/health" })));
+}
 app.MapGet("/api/health", () => Results.Ok(ApiResponse<object>.Ok(new { status = "healthy" })));
 
 app.MapGet("/api/categories", async (ApplicationDbContext db, CancellationToken cancellationToken) =>

@@ -17,6 +17,10 @@ services:
         sync: false
       - key: Cors__AllowedOrigins__0
         sync: false
+      - key: VietQr__BankBin
+        sync: false
+      - key: VietQr__AccountNo
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: Gemini__Model

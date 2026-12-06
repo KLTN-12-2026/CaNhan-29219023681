@@ -593,11 +593,11 @@ export function deleteManagerProduct(id, hard = false) {
 }
 
 export function shippingQuote(address, signal) {
-  return request("/checkout/quote", {method: "POST", signal, body: JSON.stringify({ address })});
+  return request("/checkout/quote", {method: "POST", signal, timeoutMs: 90_000, body: JSON.stringify({ address })});
 }
 
 export function startOrderPayment(orderId) {
-  return request(`/orders/${encodeURIComponent(orderId)}/payment`, {method: "POST"});
+  return request(`/orders/${encodeURIComponent(orderId)}/payment`, {method: "POST", timeoutMs: 90_000});
 }
 
 export function confirmBankReceipt(id, reference, amount, method = "vietqr") {
