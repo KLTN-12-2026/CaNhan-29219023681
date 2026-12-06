@@ -1,12 +1,12 @@
 import { CategoryIcon } from "../components/CategoryIcon.jsx";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useRef, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { products as fallbackProducts } from "@catalog/products.js";
 import { useCart } from "../context/CartContext.jsx";
 import { downloadBuildFile, fetchProducts, isApiConfigured } from "../services/api.js";
 import { searchText } from "../utils/catalogFilters.js";
 import { evaluate4LayerCompatibility } from "@ai/compatibility4Layer.js";
-import { PcBuilderInsightsPanel } from "@ai/PcBuilderInsightsPanel.jsx";
+import { CompatibilityDetails, PcBuilderInsightsPanel } from "@ai/PcBuilderInsightsPanel.jsx";
 import { BuilderUpgradeModal, computeBuilderUpgrades } from "../components/BuilderUpgradeCompare.jsx";
 import { BuilderPrintQuoteModal } from "../components/BuilderPrintQuoteModal.jsx";
 import { formatPrice, readStorage, writeStorage } from "../utils/format.js";
@@ -240,7 +240,15 @@ export function BuilderPage() {
     setModalSort("newest");
   }
 
+  const [recentChange, setRecentChange] = useState(null);
+  const feedbackRef = useRef(null);
+
+  useEffect(() => {
+    if (recentChange) feedbackRef.current?.scrollIntoView({ block: "nearest" });
+  }, [recentChange]);
+
   function handleSelectPart(categoryKey, part) {
+    setRecentChange({ slot: categoryKey });
     setSelectedParts((prev) => ({
       ...prev,
       [categoryKey]: {
@@ -250,11 +258,11 @@ export function BuilderPage() {
     }));
     setActiveCategoryModal(null);
     setSearchQuery("");
-    setNotice(`Đã chọn "${part.name}"`);
-    setTimeout(() => setNotice(""), 2000);
+    setNotice("");
   }
 
   function handleRemovePart(categoryKey) {
+    setRecentChange({ slot: categoryKey });
     setSelectedParts((prev) => {
       const next = { ...prev };
       delete next[categoryKey];
@@ -275,6 +283,7 @@ export function BuilderPage() {
   }
 
   function handleResetBuild() {
+    setRecentChange(null);
     setSelectedParts({});
     setNotice("Đã làm mới toàn bộ cấu hình.");
     setTimeout(() => setNotice(""), 2000);
@@ -435,8 +444,8 @@ export function BuilderPage() {
 
               const availableCount = products.filter((product) => matchesBuilderCategory(product, cat.id) && product.inStock !== 0).length;
 
-              return <div
-                  key={cat.id}
+              return <Fragment key={cat.id}>
+                <div
                   className={`p6-part-row ${isSelected ? "is-selected" : ""}`}
                 >
                   {/* Category Name Column (~220px) */}
@@ -547,7 +556,23 @@ export function BuilderPage() {
                       </div>
                     )}
                   </div>
-                </div>;
+                </div>
+                {cat.id === (recentChange?.slot ?? BUILDER_CATEGORIES[0].id) && (selectedCount > 0 || recentChange) && (
+                  <div className={`p6-compat-box p6-row-feedback ${conflicts.length ? "is-error" : missing.length || warnings.length ? "is-warn" : "is-ok"}`}>
+                    <div ref={feedbackRef} role="status">
+                      <strong>Kiểm tra tương thích · {conflicts.length ? "Có xung đột" : !selectedCount ? "Chưa chọn linh kiện" : missing.length ? "Cấu hình chưa đủ" : warnings.length ? "Có lưu ý" : "Đạt chuẩn"}</strong>
+                      {[...conflicts, ...warnings].map(finding => (
+                        <p key={finding.message}>{finding.message} {finding.suggestion}</p>
+                      ))}
+                      {missing.length > 0 && <p>Còn thiếu {missing.join(", ")}.</p>}
+                    </div>
+                    <details>
+                      <summary>Xem chi tiết 4 lớp kiểm tra</summary>
+                      <CompatibilityDetails fourLayerReport={fourLayerReport} />
+                    </details>
+                  </div>
+                )}
+              </Fragment>;
             })}
           </section>
 
@@ -558,17 +583,6 @@ export function BuilderPage() {
               <div className="p6-summary-total">{formatPrice(totalCost)}</div>
               <div className="p6-summary-count">
                 Đã chọn: <strong>{selectedCount}/{BUILDER_CATEGORIES.length}</strong> linh kiện
-              </div>
-
-              <div className={`p6-compat-box ${conflicts.length ? "is-error" : missing.length || warnings.length ? "is-warn" : "is-ok"}`} role="status">
-                <strong>{conflicts.length ? "Cần đổi linh kiện" : !selectedCount ? "Chưa chọn linh kiện" :
-                  missing.length ? "Cấu hình đang hoàn thiện" : warnings.length ? "Cấu hình có lưu ý" : "Đã kiểm tra tương thích"}</strong>
-                {selectedCount > 0 && <p>Công suất ước tính {fourLayerReport.estimatedWattage} W · Nguồn đề xuất từ {fourLayerReport.recommendedPsuWatt} W</p>}
-                {missing.length > 0 && <p>Còn thiếu {missing.join(", ")}.</p>}
-                {selectedCount > 0 && (conflicts.length > 0 || warnings.length > 0) && <ul>
-                  {(conflicts.length ? conflicts : warnings).map(finding =>
-                    <li key={finding.message}>{finding.message} {finding.suggestion}</li>)}
-                </ul>}
               </div>
 
               {/* Action CTAs */}
@@ -618,7 +632,6 @@ export function BuilderPage() {
         {/* UC08: 4-Layer Compatibility Engine + Gemini API Advisor */}
         <PcBuilderInsightsPanel
           partsList={normalizedPartsList}
-          fourLayerReport={fourLayerReport}
         />
       </div>
 

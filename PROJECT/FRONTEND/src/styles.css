@@ -15166,6 +15166,14 @@ a.p6-item-name:hover {
   font-size: 12px;
   line-height: 1.45;
 }
+.p6-row-feedback {
+  margin: 8px 12px 14px;
+  font-size: 14px;
+}
+.p6-row-feedback [role="status"] { scroll-margin-block: 100px 24px; }
+.p6-row-feedback summary { cursor: pointer; padding: 8px 0 2px; font-weight: 600; }
+.p6-row-feedback .uc8-card { margin-top: 8px; color: #1a1a1a; }
+.p6-row-feedback.is-warn { background: #fffbeb; color: #854d0e; border-color: #fcd34d; }
 .p6-compat-box.is-ok {
   background: #ECFDF5;
   border: 1px solid #A7F3D0;
@@ -15181,7 +15189,7 @@ a.p6-item-name:hover {
   line-height: 1.5;
 }
 .p6-compat-box ul { padding-left: 1.1rem; }
-.p6-compat-box.is-warn {
+.p6-compat-box.is-warn:not(.p6-row-feedback) {
   background: #FEF2F2;
   border: 1px solid #FECACA;
   color: #B91C1C;
