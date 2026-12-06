@@ -216,7 +216,6 @@ export function BuilderPage() {
   const findings = fourLayerReport.layers.flatMap(layer => layer.findings);
   const conflicts = findings.filter(finding => finding.severity === "ERROR");
   const warnings = findings.filter(finding => finding.severity === "WARNING");
-  const missing = fourLayerReport.missingRequiredSlots;
 
   const selectedCount = useMemo(
     () => BUILDER_CATEGORIES.filter((cat) => Boolean(selectedParts[cat.id]?.name)).length,
@@ -242,6 +241,13 @@ export function BuilderPage() {
 
   const [recentChange, setRecentChange] = useState(null);
   const feedbackRef = useRef(null);
+
+  const firstIssueBySlot = new Map();
+  for (const issue of [...conflicts, ...warnings]) {
+    if (!issue.slots?.length) continue;
+    const slot = issue.slots.includes(recentChange?.slot) ? recentChange.slot : issue.slots[0];
+    if (!firstIssueBySlot.has(slot)) firstIssueBySlot.set(slot, issue);
+  }
 
   useEffect(() => {
     if (recentChange) feedbackRef.current?.scrollIntoView({ block: "nearest" });
@@ -438,6 +444,7 @@ export function BuilderPage() {
           <section className="p6-parts-card" aria-label="Danh sách nhóm linh kiện">
             {BUILDER_CATEGORIES.map((cat, idx) => {
               const part = selectedParts[cat.id];
+              const issue = firstIssueBySlot.get(cat.id);
               const isSelected = Boolean(part && part.name);
               const lineTotal = isSelected ? (part.price || 0) * (part.quantity || 1) : 0;
               const isCatalogProduct = Boolean(part && products.some((p) => p.id === part.id));
@@ -557,19 +564,12 @@ export function BuilderPage() {
                     )}
                   </div>
                 </div>
-                {cat.id === (recentChange?.slot ?? BUILDER_CATEGORIES[0].id) && (selectedCount > 0 || recentChange) && (
-                  <div className={`p6-compat-box p6-row-feedback ${conflicts.length ? "is-error" : missing.length || warnings.length ? "is-warn" : "is-ok"}`}>
-                    <div ref={feedbackRef} role="status">
-                      <strong>Kiểm tra tương thích · {conflicts.length ? "Có xung đột" : !selectedCount ? "Chưa chọn linh kiện" : missing.length ? "Cấu hình chưa đủ" : warnings.length ? "Có lưu ý" : "Đạt chuẩn"}</strong>
-                      {[...conflicts, ...warnings].map(finding => (
-                        <p key={finding.message}>{finding.message} {finding.suggestion}</p>
-                      ))}
-                      {missing.length > 0 && <p>Còn thiếu {missing.join(", ")}.</p>}
+                {issue && (
+                  <div className={`p6-compat-box p6-row-feedback ${issue.severity === "ERROR" ? "is-error" : "is-warn"}`}>
+                    <div role="status" ref={recentChange?.slot === cat.id ? feedbackRef : null}>
+                      <strong>{issue.message}</strong>
+                      {issue.suggestion && <p>{issue.suggestion}</p>}
                     </div>
-                    <details>
-                      <summary>Xem chi tiết 4 lớp kiểm tra</summary>
-                      <CompatibilityDetails fourLayerReport={fourLayerReport} />
-                    </details>
                   </div>
                 )}
               </Fragment>;
@@ -628,6 +628,11 @@ export function BuilderPage() {
             </div>
           </aside>
         </div>
+
+        <details className="p6-full-report">
+          <summary>Xem chi tiết 4 lớp kiểm tra</summary>
+          <CompatibilityDetails fourLayerReport={fourLayerReport} />
+        </details>
 
         {/* UC08: 4-Layer Compatibility Engine + Gemini API Advisor */}
         <PcBuilderInsightsPanel

@@ -122,7 +122,7 @@ export function evaluate4LayerCompatibility(selectedParts = {}, targetResolution
   const l1 = [];
   if (cpu && !vga?.name && /\b\d{3,5}K?F\b/i.test(cpu.name)) {
     missingRequiredSlots.push("VGA");
-    l1.push({ severity: "ERROR", code: "GPU_REQUIRED", message: "CPU hậu tố F/KF cần card đồ họa rời để xuất hình. Hãy chọn VGA." });
+    l1.push({ severity: "ERROR", slots: ["CPU", "VGA"], code: "GPU_REQUIRED", message: "CPU hậu tố F/KF cần card đồ họa rời để xuất hình. Hãy chọn VGA." });
   }
   const cpuSocket = detectSocket(cpu);
   const mbSocket = detectSocket(mb);
@@ -132,7 +132,7 @@ export function evaluate4LayerCompatibility(selectedParts = {}, targetResolution
     } else {
       l1.push({
         severity: "ERROR",
-        message: `Xung đột Socket: CPU ${cpuSocket} ≠ Mainboard ${mbSocket}.`,
+        slots: ["Mainboard", "CPU"], message: `Xung đột Socket: CPU ${cpuSocket} ≠ Mainboard ${mbSocket}.`,
         suggestion: `Đổi Mainboard sang ${cpuSocket} hoặc CPU ${mbSocket}.`,
       });
     }
@@ -145,7 +145,7 @@ export function evaluate4LayerCompatibility(selectedParts = {}, targetResolution
     } else {
       l1.push({
         severity: "ERROR",
-        message: `Xung đột chuẩn RAM: RAM ${ramType} ≠ Mainboard ${mbRam}.`,
+        slots: ["RAM", "Mainboard"], message: `Xung đột chuẩn RAM: RAM ${ramType} ≠ Mainboard ${mbRam}.`,
         suggestion: `Chọn kit RAM ${mbRam} tương thích.`,
       });
     }
@@ -168,7 +168,7 @@ export function evaluate4LayerCompatibility(selectedParts = {}, targetResolution
     } else {
       l2.push({
         severity: "ERROR",
-        message: `Mainboard ${mbForm} lớn hơn giới hạn ${caseForm} của Case.`,
+        slots: ["Case", "Mainboard"], message: `Mainboard ${mbForm} lớn hơn giới hạn ${caseForm} của Case.`,
         suggestion: "Đổi sang Case Mid-Tower hỗ trợ ATX.",
       });
     }
@@ -177,16 +177,16 @@ export function evaluate4LayerCompatibility(selectedParts = {}, targetResolution
     const gpuLen = Number(blobOf(vga).match(/(?:chiều dài|dài|length)\s*[:：]?\s*(\d{2,3})\s*mm/i)?.[1]);
     const caseMax = Number(blobOf(pcCase).match(/(?:vga|gpu|card đồ họa)\s*(?:max|tối đa|dài)?\s*[:：]?\s*(\d{2,3})\s*mm/i)?.[1]);
     if (!gpuLen || !caseMax) {
-      l2.push({ severity: "WARNING", message: "Thiếu thông số chiều dài VGA hoặc giới hạn khoang Case để xác nhận lắp vừa." });
+      l2.push({ severity: "WARNING", slots: ["Case", "VGA"], message: "Thiếu thông số chiều dài VGA hoặc giới hạn khoang Case để xác nhận lắp vừa." });
     } else if (gpuLen <= caseMax) {
       l2.push({ severity: "PASS", message: `VGA dài ${gpuLen}mm, khoang Case hỗ trợ ${caseMax}mm.` });
     } else {
-      l2.push({ severity: "ERROR", message: `VGA dài ${gpuLen}mm vượt quá khoang Case ${caseMax}mm.`, suggestion: "Chọn vỏ rộng hơn hoặc card ngắn hơn." });
+      l2.push({ severity: "ERROR", slots: ["Case", "VGA"], message: `VGA dài ${gpuLen}mm vượt quá khoang Case ${caseMax}mm.`, suggestion: "Chọn vỏ rộng hơn hoặc card ngắn hơn." });
     }
   }
   if (cooler && pcCase) {
     if (/360/i.test(cooler.name) && caseForm !== "ATX") {
-      l2.push({ severity: "WARNING", message: "AIO 360mm có thể cấn trên Case nhỏ gọn." });
+      l2.push({ severity: "WARNING", slots: ["Cooling", "Case"], message: "AIO 360mm có thể cấn trên Case nhỏ gọn." });
     } else {
       l2.push({ severity: "PASS", message: "Kích thước tản nhiệt phù hợp với Case." });
     }
@@ -207,15 +207,15 @@ export function evaluate4LayerCompatibility(selectedParts = {}, targetResolution
     if (psuWatt >= recommendedPsuWatt) {
       l3.push({ severity: "PASS", message: `Nguồn ${psuWatt}W đạt chuẩn an toàn (+25% headroom cho ~${estimatedWattage}W).` });
     } else if (psuWatt >= estimatedWattage) {
-      l3.push({ severity: "ERROR", message: `Nguồn ${psuWatt}W sát ngưỡng (~${estimatedWattage}W), nên nâng ≥ ${recommendedPsuWatt}W.` });
+      l3.push({ severity: "ERROR", slots: ["PSU", "CPU", "VGA"], message: `Nguồn ${psuWatt}W sát ngưỡng (~${estimatedWattage}W), nên nâng ≥ ${recommendedPsuWatt}W.` });
     } else {
-      l3.push({ severity: "ERROR", message: `Nguồn ${psuWatt}W không đủ tải (~${estimatedWattage}W, cần ≥ ${recommendedPsuWatt}W).` });
+      l3.push({ severity: "ERROR", slots: ["PSU", "CPU", "VGA"], message: `Nguồn ${psuWatt}W không đủ tải (~${estimatedWattage}W, cần ≥ ${recommendedPsuWatt}W).` });
     }
   } else {
     l3.push({ severity: "WARNING", message: `Chưa chọn PSU. Khuyến nghị nguồn ≥ ${recommendedPsuWatt}W.` });
   }
   if (cpu && cpuTdp >= 125 && !cooler) {
-    l3.push({ severity: "WARNING", message: `CPU TDP cao (~${cpuTdp}W), nên bổ sung tản nhiệt khí tháp đôi hoặc AIO.` });
+    l3.push({ severity: "WARNING", slots: ["Cooling", "CPU"], message: `CPU TDP cao (~${cpuTdp}W), nên bổ sung tản nhiệt khí tháp đôi hoặc AIO.` });
   }
 
   // Layer 4: Performance & Ecosystem Synergy
@@ -226,7 +226,7 @@ export function evaluate4LayerCompatibility(selectedParts = {}, targetResolution
     if (Math.abs(cT - vT) >= 2) {
       l4.push({
         severity: "WARNING",
-        message: cT < vT
+        slots: ["VGA", "CPU"], message: cT < vT
           ? `Nguy cơ nghẽn cổ chai CPU so với VGA ở ${targetResolution}.`
           : `VGA phân khúc thấp hơn CPU, có thể tối ưu ngân sách sang VGA mạnh hơn.`,
       });

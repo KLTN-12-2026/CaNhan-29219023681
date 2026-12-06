@@ -15171,8 +15171,9 @@ a.p6-item-name:hover {
   font-size: 14px;
 }
 .p6-row-feedback [role="status"] { scroll-margin-block: 100px 24px; }
-.p6-row-feedback summary { cursor: pointer; padding: 8px 0 2px; font-weight: 600; }
-.p6-row-feedback .uc8-card { margin-top: 8px; color: #1a1a1a; }
+.p6-full-report { margin-top: 16px; }
+.p6-full-report summary { cursor: pointer; padding: 8px 0 2px; font-weight: 600; }
+.p6-full-report .uc8-card { margin-top: 8px; color: #1a1a1a; }
 .p6-row-feedback.is-warn { background: #fffbeb; color: #854d0e; border-color: #fcd34d; }
 .p6-compat-box.is-ok {
   background: #ECFDF5;
