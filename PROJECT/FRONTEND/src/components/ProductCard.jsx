@@ -13,8 +13,7 @@ function extractSpecPills(product) {
     return product.specs
       .filter((item) => item && !/bảo hành/i.test(item))
       .slice(0, 4)
-      .map((item) => item.replace(/^(Intel|AMD|NVIDIA|GeForce|Socket|SSD|RAM)\s+/i, "").trim())
-      .map((item) => (item.length > 18 ? `${item.slice(0, 17)}…` : item));
+      .map((item) => item.replace(/^(Intel|AMD|NVIDIA|GeForce|Socket|SSD|RAM)\s+/i, "").trim());
   }
   const fallback = [product?.brand, product?.category, product?.socket, product?.ramType].filter(Boolean);
   return fallback.slice(0, 3);
@@ -52,15 +51,13 @@ export function ProductCard({ product, onAdded, showAddButton = true }) {
       </Link>
 
       <div className="p1-card-body">
-        {specPills.length > 0 && (
-          <div className="p1-spec-pills" aria-label="Thông số nổi bật">
-            {specPills.map((spec, idx) => (
-              <span key={`${product.id}-spec-${idx}`} className="p1-spec-pill">
-                {spec}
-              </span>
-            ))}
-          </div>
-        )}
+        <div className="p1-spec-pills" aria-label={specPills.length ? "Thông số nổi bật" : undefined}>
+          {specPills.map((spec, idx) => (
+            <span key={`${product.id}-spec-${idx}`} className="p1-spec-pill" title={spec}>
+              {spec}
+            </span>
+          ))}
+        </div>
 
         <h3 className="p1-card-title">
           <Link to={`/products/${product.id}`} title={product.name}>
