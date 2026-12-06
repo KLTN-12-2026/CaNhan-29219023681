@@ -38,7 +38,6 @@ const ManagerAiPage = lazy(() => import("@ai/ManagerAiPage.jsx").then((module) =
 const ManagerReportsPage = lazy(() => import("./pages/manager/ManagerReportsPage.jsx").then((module) => ({ default: module.ManagerReportsPage })));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx").then((module) => ({ default: module.AdminLayout })));
 const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage.jsx").then((module) => ({ default: module.AdminUsersPage })));
-const AdminPermissionsPage = lazy(() => import("./pages/admin/AdminPermissionsPage.jsx").then((module) => ({ default: module.AdminPermissionsPage })));
 const AdminSystemPage = lazy(() => import("./pages/admin/AdminSystemPage.jsx").then((module) => ({ default: module.AdminSystemPage })));
 
 function getSessionAuth() {
@@ -244,16 +243,6 @@ export default function App() {
               }
             >
               <Route index element={<AdminSystemPage />} />
-            </Route>
-            <Route
-              path="/admin/permissions"
-              element={
-                <RoleRoute allowedRoles={["admin"]}>
-                  <AdminLayout />
-                </RoleRoute>
-              }
-            >
-              <Route index element={<AdminPermissionsPage />} />
             </Route>
 
             {/* Dedicated Manager Products, AI & Reports Routes (UC11, UC12 & UC13 — RBAC: Manager ONLY) */}

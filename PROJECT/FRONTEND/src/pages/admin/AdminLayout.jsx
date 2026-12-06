@@ -23,9 +23,7 @@ export function AdminLayout() {
 
   const pageTitle = location.pathname.startsWith("/admin/system")
     ? "Giám sát Log & Bảo trì hệ thống"
-    : location.pathname.startsWith("/admin/permissions")
-      ? "Phân quyền hệ thống"
-      : "Quản lý Người dùng & Phân quyền";
+    : "Quản lý Người dùng & Phân quyền";
 
   async function handleLogout() {
     try {
@@ -72,15 +70,6 @@ export function AdminLayout() {
           >
             <span className="stf-nav-icon">👥</span>
             <span className="stf-nav-label">Quản lý người dùng</span>
-          </NavLink>
-
-          <NavLink
-            to="/admin/permissions"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">🔐</span>
-            <span className="stf-nav-label">Phân quyền</span>
           </NavLink>
 
           <NavLink
