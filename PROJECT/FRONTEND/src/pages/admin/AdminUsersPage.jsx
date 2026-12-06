@@ -27,8 +27,8 @@ const RBAC_ROLES = [
   },
   {
     key: "Admin",
-    label: "Admin (Quản trị viên tối cao)",
-    desc: "Toàn quyền hệ thống, cấp phát & phân quyền tài khoản (/admin/users), thu hồi phiên, xem Audit Log.",
+    label: "Admin (Quản trị viên hệ thống)",
+    desc: "Cấp và quản lý tài khoản, phân quyền, thu hồi phiên đăng nhập, giám sát nhật ký và bảo trì hệ thống.",
   },
 ];
 

@@ -65,11 +65,6 @@ function RoleRoute({ allowedRoles, children }) {
   return children;
 }
 
-function ManagerOrAdminLayout() {
-  const { role } = getSessionAuth();
-  return role === "admin" ? <AdminLayout /> : <ManagerLayout />;
-}
-
 export default function App() {
   return (
     <BrowserRouter>
@@ -179,7 +174,7 @@ export default function App() {
               <Route
                 path="/manager"
                 element={
-                  <RoleRoute allowedRoles={["manager", "admin"]}>
+                  <RoleRoute allowedRoles={["manager"]}>
                     <Navigate to="/manager/reports" replace />
                   </RoleRoute>
                 }
@@ -187,7 +182,7 @@ export default function App() {
               <Route
                 path="/manager/dashboard"
                 element={
-                  <RoleRoute allowedRoles={["manager", "admin"]}>
+                  <RoleRoute allowedRoles={["manager"]}>
                     <Navigate to="/manager/reports" replace />
                   </RoleRoute>
                 }
@@ -195,7 +190,7 @@ export default function App() {
               <Route
                 path="/manager/*"
                 element={
-                  <RoleRoute allowedRoles={["manager", "admin"]}>
+                  <RoleRoute allowedRoles={["manager"]}>
                     <Navigate to="/manager/reports" replace />
                   </RoleRoute>
                 }
@@ -261,12 +256,12 @@ export default function App() {
               <Route index element={<AdminPermissionsPage />} />
             </Route>
 
-            {/* Dedicated Manager Products, AI & Reports Routes (UC11, UC12 & UC13 — RBAC: Manager & Admin ONLY) */}
+            {/* Dedicated Manager Products, AI & Reports Routes (UC11, UC12 & UC13 — RBAC: Manager ONLY) */}
             <Route
               path="/manager/products"
               element={
-                <RoleRoute allowedRoles={["manager", "admin"]}>
-                  <ManagerOrAdminLayout />
+                <RoleRoute allowedRoles={["manager"]}>
+                  <ManagerLayout />
                 </RoleRoute>
               }
             >
@@ -276,8 +271,8 @@ export default function App() {
             <Route
               path="/manager/ai"
               element={
-                <RoleRoute allowedRoles={["manager", "admin"]}>
-                  <ManagerOrAdminLayout />
+                <RoleRoute allowedRoles={["manager"]}>
+                  <ManagerLayout />
                 </RoleRoute>
               }
             >
@@ -286,8 +281,8 @@ export default function App() {
             <Route
               path="/manager/reports"
               element={
-                <RoleRoute allowedRoles={["manager", "admin"]}>
-                  <ManagerOrAdminLayout />
+                <RoleRoute allowedRoles={["manager"]}>
+                  <ManagerLayout />
                 </RoleRoute>
               }
             >
@@ -298,7 +293,7 @@ export default function App() {
             <Route
               path="/staff"
               element={
-                <RoleRoute allowedRoles={["staff", "manager", "admin"]}>
+                <RoleRoute allowedRoles={["staff"]}>
                   <StaffLayout />
                 </RoleRoute>
               }

@@ -25,13 +25,7 @@ export function AdminLayout() {
     ? "Giám sát Log & Bảo trì hệ thống"
     : location.pathname.startsWith("/admin/permissions")
       ? "Phân quyền hệ thống"
-      : location.pathname.startsWith("/manager/ai")
-        ? "Quản trị Cơ Sở Tri thức & AI Tư vấn"
-        : location.pathname.startsWith("/manager/reports")
-          ? "Báo cáo Hoạt động Kinh doanh & Phân tích AI"
-          : location.pathname.startsWith("/manager/products")
-            ? "Quản lý Sản phẩm & Tồn kho"
-            : "Quản lý Người dùng & Phân quyền";
+      : "Quản lý Người dùng & Phân quyền";
 
   async function handleLogout() {
     try {
@@ -98,32 +92,6 @@ export function AdminLayout() {
             <span className="stf-nav-label">Giám sát Log &amp; Bảo trì hệ thống</span>
           </NavLink>
 
-          <NavLink
-            to="/manager/products"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">🖥️</span>
-            <span className="stf-nav-label">Quản lý Sản phẩm</span>
-          </NavLink>
-
-          <NavLink
-            to="/manager/ai"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">🤖</span>
-            <span className="stf-nav-label">Quản trị AI &amp; Tri thức</span>
-          </NavLink>
-
-          <NavLink
-            to="/manager/reports"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">📈</span>
-            <span className="stf-nav-label">Báo cáo Kinh doanh</span>
-          </NavLink>
         </nav>
 
         <div className="stf-sidebar-foot">

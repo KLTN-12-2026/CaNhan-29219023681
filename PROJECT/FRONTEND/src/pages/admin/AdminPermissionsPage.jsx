@@ -27,7 +27,6 @@ const ROLE_PERMISSIONS = [
     title: "Quản lý",
     description: "Quản lý hoạt động cửa hàng và theo dõi hiệu quả kinh doanh.",
     permissions: [
-      "Bao gồm quyền vận hành của Nhân viên",
       "Quản lý sản phẩm và tồn kho",
       "Quản trị nội dung tư vấn AI",
       "Xem báo cáo kinh doanh",
@@ -38,9 +37,8 @@ const ROLE_PERMISSIONS = [
     title: "Quản trị viên",
     description: "Quản trị tài khoản, vai trò và cấu hình hệ thống.",
     permissions: [
-      "Bao gồm các quyền vận hành và quản lý",
       "Cấp tài khoản, đổi vai trò và khóa/mở khóa tài khoản",
-      "Xem nhật ký kiểm toán và giám sát hệ thống",
+      "Giám sát nhật ký và bảo trì hệ thống",
     ],
   },
 ];

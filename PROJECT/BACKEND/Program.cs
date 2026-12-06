@@ -1183,7 +1183,7 @@ app.MapGet("/api/admin/products", async (
         .OrderBy(product => product.Name)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AdminProductDto>>.Ok(products.Select(CatalogMapper.ToAdminProductDto).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Admin", "Manager", "Staff"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPost("/api/admin/products", async (
     CreateAdminProductRequest request,
@@ -1236,7 +1236,7 @@ app.MapPost("/api/admin/products", async (
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/products/{product.Slug}",
         ApiResponse<AdminProductDto>.Ok(CatalogMapper.ToAdminProductDto(product), "Đã tạo sản phẩm."));
-}).RequireAuthorization(policy => policy.RequireRole("Admin", "Manager"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPut("/api/admin/products/{id}", async (
     string id,
@@ -1286,7 +1286,7 @@ app.MapPut("/api/admin/products/{id}", async (
     WriteCatalog(product, request.Type, request.OldPrice, request.Badge, request.Rating, request.Reviews, request.Description, request.Socket, request.Specs, request.RamType, request.Wattage, request.Warranty);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<AdminProductDto>.Ok(CatalogMapper.ToAdminProductDto(product), "Đã cập nhật sản phẩm."));
-}).RequireAuthorization(policy => policy.RequireRole("Admin", "Manager"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPut("/api/admin/products/{id}/stock", async (
     string id,
@@ -1308,7 +1308,7 @@ app.MapPut("/api/admin/products/{id}/stock", async (
     product.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<AdminProductDto>.Ok(CatalogMapper.ToAdminProductDto(product), "Đã cập nhật tồn kho."));
-}).RequireAuthorization(policy => policy.RequireRole("Admin", "Manager"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapDelete("/api/admin/products/{id}", async (
     string id,
@@ -1344,7 +1344,7 @@ app.MapDelete("/api/admin/products/{id}", async (
     product.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<AdminProductDto>.Ok(CatalogMapper.ToAdminProductDto(product), "Đã ngừng kinh doanh sản phẩm."));
-}).RequireAuthorization(policy => policy.RequireRole("Admin", "Manager"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapGet("/api/promotions", async (ApplicationDbContext db, CancellationToken cancellationToken) =>
 {
@@ -1881,7 +1881,7 @@ app.MapGet("/api/admin/orders", async (
         .OrderByDescending(order => order.CreatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AdminOrderDto>>.Ok(orders.Select(ToAdminOrder).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Admin", "Manager", "Staff"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPut("/api/admin/orders/{id:guid}/status", async (
     Guid id,
@@ -1925,7 +1925,7 @@ app.MapPut("/api/admin/orders/{id:guid}/status", async (
     await db.SaveChangesAsync(cancellationToken);
     await transaction.CommitAsync(cancellationToken);
     return Results.Ok(ApiResponse<AdminOrderDto>.Ok(ToAdminOrder(order), "Đã cập nhật trạng thái đơn hàng."));
-}).RequireAuthorization(policy => policy.RequireRole("Admin", "Manager", "Staff"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapGet("/api/staff/orders", async (
     ApplicationDbContext db,
@@ -1938,7 +1938,7 @@ app.MapGet("/api/staff/orders", async (
         .OrderByDescending(order => order.CreatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<StaffOrderDto>>.Ok(orders.Select(ToStaffOrder).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPut("/api/staff/orders/{id:guid}/status", async (
     Guid id,
@@ -2022,7 +2022,7 @@ app.MapPut("/api/staff/orders/{id:guid}/status", async (
     await db.SaveChangesAsync(cancellationToken);
     await transaction.CommitAsync(cancellationToken);
     return Results.Ok(ApiResponse<StaffOrderDto>.Ok(ToStaffOrder(order), "Đã cập nhật trạng thái đơn hàng."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 // UC09: Nhân viên tiếp nhận & tạo đơn hàng mới (có kiểm tra tồn kho + tính tiền server-side + audit log)
 app.MapPost("/api/staff/orders", async (
@@ -2146,7 +2146,7 @@ app.MapPost("/api/staff/orders", async (
 
     return Results.Created($"/api/staff/orders/{order.Id}",
         ApiResponse<StaffOrderDto>.Ok(ToStaffOrder(order), "Đã tiếp nhận và tạo đơn hàng thành công."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 // UC09: Gemini AI phân tích rủi ro, tóm tắt ghi chú & gợi ý phản hồi khách hàng
 app.MapPost("/api/orders/{id:guid}/ai-triage", async (
@@ -2168,7 +2168,7 @@ app.MapPost("/api/orders/{id:guid}/ai-triage", async (
     var dto = ToStaffOrder(order);
     var triage = await GeminiOrderAssistantService.TriageOrderAsync(dto, configuration, cancellationToken);
     return Results.Ok(ApiResponse<GeminiOrderTriageDto>.Ok(triage));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin")).RequireRateLimiting("chat");
+}).RequireAuthorization(policy => policy.RequireRole("Staff")).RequireRateLimiting("chat");
 
 // UC09: Lấy lịch sử Audit Trail của đơn hàng
 app.MapGet("/api/orders/{id:guid}/audit-logs", async (
@@ -2185,7 +2185,7 @@ app.MapGet("/api/orders/{id:guid}/audit-logs", async (
         .Select(log => new OrderAuditLogDto(log.Id, log.Action, log.LogLevel, log.CreatedAt))
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<OrderAuditLogDto>>.Ok(logs));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapGet("/api/staff/tickets", async (
     ApplicationDbContext db,
@@ -2197,7 +2197,7 @@ app.MapGet("/api/staff/tickets", async (
         .OrderByDescending(ticket => ticket.UpdatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<StaffTicketDto>>.Ok(tickets.Select(ToStaffTicket).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPost("/api/staff/tickets/{id:guid}/reply", async (
     Guid id,
@@ -2245,7 +2245,7 @@ app.MapPost("/api/staff/tickets/{id:guid}/reply", async (
         message.Sender = sender;
     }
     return Results.Ok(ApiResponse<StaffTicketDto>.Ok(ToStaffTicket(ticket), "Đã gửi phản hồi cho khách hàng."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPut("/api/staff/tickets/{id:guid}/resolve", async (
     Guid id,
@@ -2272,7 +2272,7 @@ app.MapPut("/api/staff/tickets/{id:guid}/resolve", async (
     db.SystemAuditLogs.Add(AuditTrail.Write(TryGetUserId(principal), $"Hoàn tất phiếu hỗ trợ {ticket.Id}", null));
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<StaffTicketDto>.Ok(ToStaffTicket(ticket), "Đã đánh dấu hoàn tất hỗ trợ."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 // ============================================================================
 // UC10: Tư vấn & Hỗ trợ khách hàng (Customer Tickets, Helpdesk 360°, Specs JSONB, RMA)
@@ -2413,7 +2413,7 @@ app.MapGet("/api/v1/support/tickets/{id:guid}/attachment", async (
     Guid id, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
 {
     var userId = GetUserId(principal);
-    var isStaff = principal.IsInRole("Staff") || principal.IsInRole("Manager") || principal.IsInRole("Admin");
+    var isStaff = principal.IsInRole("Staff");
     var attachment = await db.SupportAttachments.AsNoTracking()
         .Where(item => item.TicketId == id && (isStaff || item.Ticket.UserId == userId))
         .Select(item => new { item.Content, item.ContentType, item.Ticket.AttachmentName })
@@ -2515,7 +2515,7 @@ app.MapGet("/api/v1/admin/support/tickets", async (
         .OrderByDescending(t => t.UpdatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<StaffTicketDto>>.Ok(tickets.Select(ToStaffTicket).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapGet("/api/v1/admin/support/tickets/{ticketId:guid}/details", async (
     Guid ticketId,
@@ -2580,7 +2580,7 @@ app.MapGet("/api/v1/admin/support/tickets/{ticketId:guid}/details", async (
         linkedRmas);
 
     return Results.Ok(ApiResponse<StaffTicketDetails360Dto>.Ok(dto));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPost("/api/v1/admin/support/tickets/{ticketId:guid}/reply", async (
     Guid ticketId,
@@ -2625,7 +2625,7 @@ app.MapPost("/api/v1/admin/support/tickets/{ticketId:guid}/reply", async (
 
     if (sender is not null) message.Sender = sender;
     return Results.Ok(ApiResponse<StaffTicketDto>.Ok(ToStaffTicket(ticket), "Đã gửi phản hồi cho khách hàng."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPut("/api/v1/admin/support/tickets/{ticketId:guid}/notes", async (
     Guid ticketId,
@@ -2642,7 +2642,7 @@ app.MapPut("/api/v1/admin/support/tickets/{ticketId:guid}/notes", async (
     ticket.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<object>.Ok(new { ticket.Id, ticket.ResolutionNotes }, "Đã lưu ghi chú nội bộ."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPut("/api/v1/admin/support/tickets/{ticketId:guid}/close", async (
     Guid ticketId,
@@ -2670,7 +2670,7 @@ app.MapPut("/api/v1/admin/support/tickets/{ticketId:guid}/close", async (
     db.SystemAuditLogs.Add(AuditTrail.Write(TryGetUserId(principal), $"Đóng phiếu hỗ trợ #TK-{ticket.Id.ToString("N")[..6].ToUpperInvariant()}: {notes}", null));
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<StaffTicketDto>.Ok(ToStaffTicket(ticket), "Đã hoàn tất phiếu hỗ trợ."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapGet("/api/v1/admin/products/specifications", async (
     string? category,
@@ -2733,7 +2733,7 @@ app.MapGet("/api/v1/admin/products/specifications", async (
     }
 
     return Results.Ok(ApiResponse<IReadOnlyList<ProductSpecLookupDto>>.Ok(mapped.Take(60).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPost("/api/v1/admin/support/rma/create", async (
     CreateStaffRmaRequest request,
@@ -2838,10 +2838,10 @@ app.MapPost("/api/v1/admin/support/rma/create", async (
                 instructions,
                 rma.CreatedAt),
             $"Đã tạo phiếu RMA {rmaCode} thành công."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 // ============================================================================
-// UC12: Quản lý dữ liệu AI tư vấn (RBAC: CHỈ Manager & Admin)
+// UC12: Quản lý dữ liệu AI tư vấn (RBAC: CHỈ Manager)
 // ============================================================================
 app.MapGet("/api/v1/admin/ai/overview", async (
     ApplicationDbContext db,
@@ -2878,7 +2878,7 @@ app.MapGet("/api/v1/admin/ai/overview", async (
         finetuneAll.Count(f => f.Status == "QUEUED"));
 
     return Results.Ok(ApiResponse<AiAdminOverviewDto>.Ok(overview));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPost("/api/v1/admin/ai/re-index", async (
     ClaimsPrincipal principal,
@@ -2922,7 +2922,7 @@ app.MapPost("/api/v1/admin/ai/re-index", async (
     return Results.Ok(ApiResponse<object>.Ok(
         new { totalVectors = newEmbeddings.Count, model = "Vector từ khóa (1024 chiều)", elapsedMs, syncedAt = DateTimeOffset.UtcNow },
         $"Đã đồng bộ và re-index thành công {newEmbeddings.Count} vector embeddings."));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapGet("/api/v1/admin/compatibility-rules", async (
     ApplicationDbContext db,
@@ -2943,7 +2943,7 @@ app.MapGet("/api/v1/admin/compatibility-rules", async (
         r.RuleExpression,
         IsRuleEnabled(r.RuleExpression))).ToList();
     return Results.Ok(ApiResponse<IReadOnlyList<CompatibilityRuleDto>>.Ok(dtos));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPost("/api/v1/admin/compatibility-rules", async (
     UpsertCompatibilityRuleRequest request,
@@ -2990,7 +2990,7 @@ app.MapPost("/api/v1/admin/compatibility-rules", async (
         ApiResponse<CompatibilityRuleDto>.Ok(
             new CompatibilityRuleDto(rule.Id, rule.CategoryAId, catA?.Name ?? "N/A", rule.CategoryBId, catB?.Name ?? "N/A", rule.RuleType, rule.RuleExpression, request.Enabled),
             "Đã thêm quy tắc tương thích mới."));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPut("/api/v1/admin/compatibility-rules/{id:guid}", async (
     Guid id,
@@ -3022,7 +3022,7 @@ app.MapPut("/api/v1/admin/compatibility-rules/{id:guid}", async (
     return Results.Ok(ApiResponse<CompatibilityRuleDto>.Ok(
         new CompatibilityRuleDto(rule.Id, rule.CategoryAId, rule.CategoryA?.Name ?? "N/A", rule.CategoryBId, rule.CategoryB?.Name ?? "N/A", rule.RuleType, rule.RuleExpression, request.Enabled),
         "Đã cập nhật quy tắc tương thích."));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapGet("/api/v1/admin/ai/prompts", async (
     ApplicationDbContext db,
@@ -3034,7 +3034,7 @@ app.MapGet("/api/v1/admin/ai/prompts", async (
         .Select(p => new AiPromptConfigDto(p.Id, p.ModelName, p.SystemPrompt, p.Temperature, p.TopP, p.MaxTokens, p.ScenarioType, p.IsActive, p.UpdatedAt))
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AiPromptConfigDto>>.Ok(prompts));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPut("/api/v1/admin/ai/prompts", async (
     UpdateAiPromptRequest request,
@@ -3082,7 +3082,7 @@ app.MapPut("/api/v1/admin/ai/prompts", async (
     return Results.Ok(ApiResponse<AiPromptConfigDto>.Ok(
         new AiPromptConfigDto(existing.Id, existing.ModelName, existing.SystemPrompt, existing.Temperature, existing.TopP, existing.MaxTokens, existing.ScenarioType, existing.IsActive, existing.UpdatedAt),
         "Đã lưu và áp dụng bản System Prompt mới."));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPost("/api/v1/admin/ai/prompts/playground", async (
     PromptPlaygroundRequest request,
@@ -3105,7 +3105,7 @@ app.MapPost("/api/v1/admin/ai/prompts/playground", async (
         compatibilitySummary = outcome.CompatibilitySummary,
         productsCount = outcome.SelectedProducts.Count,
     }));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapGet("/api/v1/admin/ai/logs", async (
     int? min_rating,
@@ -3137,7 +3137,7 @@ app.MapGet("/api/v1/admin/ai/logs", async (
         .Select(l => new AiConsultLogAdminDto(l.Id, l.UserId, l.User != null ? l.User.Email : null, l.PromptText, l.AiResponseText, l.UserRating, l.CreatedAt))
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AiConsultLogAdminDto>>.Ok(logs));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapGet("/api/v1/admin/ai/logs/export", async (
     ApplicationDbContext db,
@@ -3159,7 +3159,7 @@ app.MapGet("/api/v1/admin/ai/logs/export", async (
 
     var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
     return Results.File(bytes, "text/csv; charset=utf-8", $"PCSTORE-AI-Logs-{DateTime.Now:yyyyMMdd}.csv");
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapGet("/api/v1/admin/ai/finetune", async (
     ApplicationDbContext db,
@@ -3171,7 +3171,7 @@ app.MapGet("/api/v1/admin/ai/finetune", async (
         .Select(d => new AiFinetuneSampleDto(d.Id, d.LogId, d.Prompt, d.Completion, d.Status, d.CreatedAt))
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AiFinetuneSampleDto>>.Ok(items));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPost("/api/v1/admin/ai/finetune/add-sample", async (
     AddFinetuneSampleRequest request,
@@ -3212,12 +3212,12 @@ app.MapPost("/api/v1/admin/ai/finetune/add-sample", async (
     return Results.Ok(ApiResponse<AiFinetuneSampleDto>.Ok(
         new AiFinetuneSampleDto(sample.Id, sample.LogId, sample.Prompt, sample.Completion, sample.Status, sample.CreatedAt),
         "Đã lưu mẫu vào tập dữ liệu huấn luyện"));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPost("/api/v1/admin/ai/finetune/run", () =>
     Results.Json(ApiResponse<object>.Fail("Chưa cấu hình dịch vụ huấn luyện mô hình."),
         statusCode: StatusCodes.Status501NotImplemented))
-    .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+    .RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapGet("/api/v1/admin/ai/finetune/export", async (ApplicationDbContext db, CancellationToken cancellationToken) =>
 {
@@ -3229,10 +3229,10 @@ app.MapGet("/api/v1/admin/ai/finetune/export", async (ApplicationDbContext db, C
     }));
     return Results.File(Encoding.UTF8.GetBytes(string.Concat(lines.Select(line => line + "\n"))),
         "application/jsonl", "pcstore-ai-dataset.jsonl");
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 // ============================================================================
-// UC13: Báo cáo Hoạt động Kinh doanh & Hiệu quả AI (RBAC: CHỈ Manager & Admin)
+// UC13: Báo cáo Hoạt động Kinh doanh & Hiệu quả AI (RBAC: CHỈ Manager)
 // ============================================================================
 app.MapGet("/api/v1/admin/reports/dashboard", async (
     string? period,
@@ -3243,7 +3243,7 @@ app.MapGet("/api/v1/admin/reports/dashboard", async (
 {
     var report = await BusinessReportService.BuildDashboardAsync(db, period, from, to, cancellationToken);
     return Results.Ok(ApiResponse<BusinessDashboardReportDto>.Ok(report));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapGet("/api/v1/admin/reports/ai-analytics", async (
     string? period,
@@ -3254,7 +3254,7 @@ app.MapGet("/api/v1/admin/reports/ai-analytics", async (
 {
     var analytics = await BusinessReportService.BuildAiAnalyticsAsync(db, period, from, to, cancellationToken);
     return Results.Ok(ApiResponse<AiAnalyticsReportDto>.Ok(analytics));
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 app.MapPost("/api/v1/admin/reports/export", async (
     ExportBusinessReportRequest request,
@@ -3274,7 +3274,7 @@ app.MapPost("/api/v1/admin/reports/export", async (
         excelBytes,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Bao_Cao_Kinh_Doanh_PCSTORE.xlsx");
-}).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Manager"));
 
 // ============================================================================
 // UC14: Quản lý Người dùng & Phân quyền (RBAC: CHỈ Admin)
@@ -3355,7 +3355,7 @@ app.MapPost("/api/v1/admin/users", async (
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Số điện thoại VN phải gồm đúng 10 chữ số bắt đầu bằng 0."));
     }
-    if (!Enum.TryParse<UserRole>(request.Role?.Trim(), ignoreCase: true, out var targetRole))
+    if (!Enum.TryParse<UserRole>(request.Role?.Trim(), ignoreCase: true, out var targetRole) || !Enum.IsDefined(targetRole))
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Vai trò không hợp lệ (Customer, Staff, Manager, Admin)."));
     }
@@ -3408,7 +3408,7 @@ app.MapPatch("/api/v1/admin/users/{userId:guid}/role", async (
     ApplicationDbContext db,
     CancellationToken cancellationToken) =>
 {
-    if (!Enum.TryParse<UserRole>(request.Role?.Trim(), ignoreCase: true, out var nextRole))
+    if (!Enum.TryParse<UserRole>(request.Role?.Trim(), ignoreCase: true, out var nextRole) || !Enum.IsDefined(nextRole))
     {
         return Results.BadRequest(ApiResponse<object>.Fail("Vai trò không hợp lệ (Customer, Staff, Manager, Admin)."));
     }
@@ -4349,7 +4349,7 @@ app.MapGet("/api/staff/assembly-requests", async (
     var requests = await db.AssemblyRequests.AsNoTracking().OrderByDescending(item => item.CreatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AssemblyRequestDto>>.Ok(requests.Select(ToAssemblyRequest).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPut("/api/staff/assembly-requests/{id:guid}/status", async (
     Guid id, UpdateAssemblyStatusRequest request, ClaimsPrincipal principal,
@@ -4377,7 +4377,7 @@ app.MapPut("/api/staff/assembly-requests/{id:guid}/status", async (
     var item = await db.AssemblyRequests.AsNoTracking().SingleAsync(item => item.Id == id, cancellationToken);
     await transaction.CommitAsync(cancellationToken);
     return Results.Ok(ApiResponse<AssemblyRequestDto>.Ok(ToAssemblyRequest(item), "Đã cập nhật yêu cầu lắp ráp."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff", "Manager", "Admin"));
+}).RequireAuthorization(policy => policy.RequireRole("Staff"));
 
 app.MapPost("/api/ai/build", async (
     BuildSuggestionRequest request,
