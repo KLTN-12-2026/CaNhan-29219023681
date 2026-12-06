@@ -1,12 +1,12 @@
 import { CategoryIcon } from "../components/CategoryIcon.jsx";
-import { Fragment, useRef, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { products as fallbackProducts } from "@catalog/products.js";
 import { useCart } from "../context/CartContext.jsx";
 import { downloadBuildFile, fetchProducts, isApiConfigured } from "../services/api.js";
 import { searchText } from "../utils/catalogFilters.js";
 import { evaluate4LayerCompatibility } from "@ai/compatibility4Layer.js";
-import { CompatibilityDetails, PcBuilderInsightsPanel } from "@ai/PcBuilderInsightsPanel.jsx";
+import { PcBuilderInsightsPanel } from "@ai/PcBuilderInsightsPanel.jsx";
 import { BuilderUpgradeModal, computeBuilderUpgrades } from "../components/BuilderUpgradeCompare.jsx";
 import { BuilderPrintQuoteModal } from "../components/BuilderPrintQuoteModal.jsx";
 import { formatPrice, readStorage, writeStorage } from "../utils/format.js";
@@ -215,7 +215,6 @@ export function BuilderPage() {
 
   const findings = fourLayerReport.layers.flatMap(layer => layer.findings);
   const conflicts = findings.filter(finding => finding.severity === "ERROR");
-  const warnings = findings.filter(finding => finding.severity === "WARNING");
 
   const selectedCount = useMemo(
     () => BUILDER_CATEGORIES.filter((cat) => Boolean(selectedParts[cat.id]?.name)).length,
@@ -239,22 +238,7 @@ export function BuilderPage() {
     setModalSort("newest");
   }
 
-  const [recentChange, setRecentChange] = useState(null);
-  const feedbackRef = useRef(null);
-
-  const firstIssueBySlot = new Map();
-  for (const issue of [...conflicts, ...warnings]) {
-    if (!issue.slots?.length) continue;
-    const slot = issue.slots.includes(recentChange?.slot) ? recentChange.slot : issue.slots[0];
-    if (!firstIssueBySlot.has(slot)) firstIssueBySlot.set(slot, issue);
-  }
-
-  useEffect(() => {
-    if (recentChange) feedbackRef.current?.scrollIntoView({ block: "nearest" });
-  }, [recentChange]);
-
   function handleSelectPart(categoryKey, part) {
-    setRecentChange({ slot: categoryKey });
     setSelectedParts((prev) => ({
       ...prev,
       [categoryKey]: {
@@ -268,7 +252,6 @@ export function BuilderPage() {
   }
 
   function handleRemovePart(categoryKey) {
-    setRecentChange({ slot: categoryKey });
     setSelectedParts((prev) => {
       const next = { ...prev };
       delete next[categoryKey];
@@ -289,7 +272,6 @@ export function BuilderPage() {
   }
 
   function handleResetBuild() {
-    setRecentChange(null);
     setSelectedParts({});
     setNotice("Đã làm mới toàn bộ cấu hình.");
     setTimeout(() => setNotice(""), 2000);
@@ -444,15 +426,14 @@ export function BuilderPage() {
           <section className="p6-parts-card" aria-label="Danh sách nhóm linh kiện">
             {BUILDER_CATEGORIES.map((cat, idx) => {
               const part = selectedParts[cat.id];
-              const issue = firstIssueBySlot.get(cat.id);
               const isSelected = Boolean(part && part.name);
               const lineTotal = isSelected ? (part.price || 0) * (part.quantity || 1) : 0;
               const isCatalogProduct = Boolean(part && products.some((p) => p.id === part.id));
 
               const availableCount = products.filter((product) => matchesBuilderCategory(product, cat.id) && product.inStock !== 0).length;
 
-              return <Fragment key={cat.id}>
-                <div
+              return <div
+                  key={cat.id}
                   className={`p6-part-row ${isSelected ? "is-selected" : ""}`}
                 >
                   {/* Category Name Column (~220px) */}
@@ -563,22 +544,25 @@ export function BuilderPage() {
                       </div>
                     )}
                   </div>
-                </div>
-                {issue && (
-                  <div className={`p6-compat-box p6-row-feedback ${issue.severity === "ERROR" ? "is-error" : "is-warn"}`}>
-                    <div role="status" ref={recentChange?.slot === cat.id ? feedbackRef : null}>
-                      <strong>{issue.message}</strong>
-                      {issue.suggestion && <p>{issue.suggestion}</p>}
-                    </div>
-                  </div>
-                )}
-              </Fragment>;
+                </div>;
             })}
           </section>
 
           {/* Right Column (3 Cols): Sticky Summary Card */}
           <aside className="p6-summary-col">
             <div className="p6-summary-card">
+              <div aria-live="polite" aria-atomic="true">
+                {conflicts.length > 0 && (
+                  <div className="p6-summary-conflicts">
+                    <strong>Linh kiện không tương thích</strong>
+                    <ul>
+                      {conflicts.map(({ message, suggestion }) => (
+                        <li key={message}>{message} {suggestion}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
               <div className="p6-summary-kicker">TỔNG CHI PHÍ DỰ TÍNH</div>
               <div className="p6-summary-total">{formatPrice(totalCost)}</div>
               <div className="p6-summary-count">
@@ -629,12 +613,6 @@ export function BuilderPage() {
           </aside>
         </div>
 
-        <details className="p6-full-report">
-          <summary>Xem chi tiết 4 lớp kiểm tra</summary>
-          <CompatibilityDetails fourLayerReport={fourLayerReport} />
-        </details>
-
-        {/* UC08: 4-Layer Compatibility Engine + Gemini API Advisor */}
         <PcBuilderInsightsPanel
           partsList={normalizedPartsList}
         />

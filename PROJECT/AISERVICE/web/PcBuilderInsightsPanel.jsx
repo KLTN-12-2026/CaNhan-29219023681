@@ -3,70 +3,6 @@ import { reviewBuildWithGemini } from "@store/services/api.js";
 import { formatPrice } from "@store/utils/format.js";
 import "./pc-builder-uc08.css";
 
-function statusClass(status) {
-  if (status === "ERROR") return "is-error";
-  if (status === "WARNING") return "is-warn";
-  return "is-pass";
-}
-
-function statusLabel(status) {
-  if (status === "ERROR") return "Xung đột";
-  if (status === "WARNING") return "Lưu ý";
-  return "Đạt chuẩn";
-}
-
-export function CompatibilityDetails({ fourLayerReport }) {
-  return (
-    <section className="uc8-card" aria-label="Kiểm tra tương thích 4 lớp">
-      <div className="uc8-card-head">
-        <div>
-          <h2>Kiểm tra tương thích 4 lớp</h2>
-          <p>Kiểm tra tự động theo thời gian thực qua 4 tầng phần cứng chuyên sâu</p>
-        </div>
-        <div className="uc8-head-badges">
-          <span className="uc8-watt-chip">
-            ⚡ TDP ~<strong>{fourLayerReport.estimatedWattage}W</strong> · PSU ≥{" "}
-            <strong>{fourLayerReport.recommendedPsuWatt}W</strong>
-          </span>
-          <span className={`uc8-pill ${statusClass(fourLayerReport.overallStatus)}`}>
-            {statusLabel(fourLayerReport.overallStatus)}
-          </span>
-        </div>
-      </div>
-
-      {fourLayerReport.missingRequiredSlots.length > 0 && (
-        <div className="uc8-missing-bar">
-          <strong>Linh kiện bắt buộc còn thiếu:</strong>{" "}
-          {fourLayerReport.missingRequiredSlots.join(", ")}
-        </div>
-      )}
-
-      <div className="uc8-layers-grid">
-        {fourLayerReport.layers.map((layer) => (
-          <div key={layer.layer} className={`uc8-layer-box ${statusClass(layer.status)}`}>
-            <div className="uc8-layer-head">
-              <strong>{layer.name}</strong>
-              <span className={`uc8-pill ${statusClass(layer.status)}`}>
-                {statusLabel(layer.status)}
-              </span>
-            </div>
-            <ul className="uc8-findings-list">
-              {layer.findings.map((finding, idx) => (
-                <li key={idx} className={statusClass(finding.severity)}>
-                  <span>{finding.message}</span>
-                  {finding.suggestion && (
-                    <small className="uc8-suggestion">→ Gợi ý: {finding.suggestion}</small>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function PcBuilderInsightsPanel({ partsList }) {
   const [useCase, setUseCase] = useState("Gaming");
   const [resolution, setResolution] = useState("1440p");
@@ -88,7 +24,7 @@ export function PcBuilderInsightsPanel({ partsList }) {
     } catch (err) {
       setAiError(
         err?.message ||
-          "Không thể gọi Gemini API lúc này. Kết quả 4-Layer Compatibility Engine phía trên vẫn hoàn toàn chính xác.",
+          "Hiện chưa thể phân tích cấu hình bằng AI.",
       );
     } finally {
       setAiLoading(false);
