@@ -33,3 +33,14 @@ test("case clearance uses the GPU limit and distinguishes missing measurements",
   assert.equal(layer(shortCase).status, "ERROR");
   assert.equal(layer({ name: "Case", specs: ["Radiator 360 mm"] }).status, "WARNING");
 });
+
+test("F and KF CPUs require a discrete GPU, including after removing it from a build", () => {
+  for (const name of ["Intel Core i5-14400F (Tray)", "Intel Core Ultra 7 265KF", "AMD Ryzen 5 7500F"]) {
+    const CPU = { name };
+    const missing = evaluate4LayerCompatibility({ CPU });
+    assert.ok(missing.missingRequiredSlots.includes("VGA"));
+    assert.equal(missing.overallStatus, "ERROR");
+    assert.notEqual(evaluate4LayerCompatibility({ CPU, VGA: { name: "RTX 4060" } }).overallStatus, "ERROR");
+  }
+  assert.ok(!evaluate4LayerCompatibility({ CPU: { name: "Intel Core i5-14400" } }).missingRequiredSlots.includes("VGA"));
+});

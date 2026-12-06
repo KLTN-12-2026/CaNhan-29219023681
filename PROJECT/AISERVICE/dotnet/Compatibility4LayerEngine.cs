@@ -56,6 +56,11 @@ public static class Compatibility4LayerEngine
         // LAYER 1 — Physical & Interface Compatibility
         // ====================================================================
         var l1 = new List<LayerFinding>();
+        if (cpu is not null && vga is null && Regex.IsMatch(cpu.Name, @"\b\d{3,5}K?F\b", RegexOptions.IgnoreCase))
+        {
+            missing.Add("VGA");
+            l1.Add(new("ERROR", "GPU_REQUIRED", "CPU hậu tố F/KF cần card đồ họa rời để xuất hình. Hãy chọn VGA."));
+        }
         var cpuSocket = ExtractSocket(cpu);
         var mbSocket = ExtractSocket(mb);
         if (cpu is not null && mb is not null)

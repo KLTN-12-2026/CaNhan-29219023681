@@ -2778,8 +2778,10 @@ export function OrdersPage() {
           <button
             type="button"
             className="sidebar-logout-btn"
-            onClick={() => {
+            onClick={async () => {
+              try { await logoutAccount(); } catch { /* Clear the local session even when offline. */ }
               sessionStorage.clear();
+              window.dispatchEvent(new Event("nova-auth-changed"));
               navigate("/login");
             }}
           >

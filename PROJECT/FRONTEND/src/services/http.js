@@ -8,21 +8,25 @@ export function isApiConfigured() {
   return Boolean(apiBaseUrl);
 }
 
-async function tryRefreshAccessToken() {
+export async function tryRefreshAccessToken() {
   if (!apiBaseUrl) return null;
   if (refreshInFlight) return refreshInFlight;
 
   const renew = async () => {
     try {
-      const res = await fetch(`${apiBaseUrl}/v1/auth/refresh`, {
+      const sessionAtStart = localStorage.getItem("nova-session-identity");
+      const res = await fetchWithTimeout(`${apiBaseUrl}/v1/auth/refresh`, {
         method: "POST",
         credentials: "include",
         headers: { Accept: "application/json" },
-      });
+      }, 90_000);
       if (!res.ok) return null;
       const body = await res.json();
       const newToken = body?.data?.accessToken || body?.data?.token;
-      if (body?.success === true && newToken) {
+      if (body?.success === true && newToken && body.data.user?.email &&
+          sessionAtStart === localStorage.getItem("nova-session-identity")) {
+        sessionStorage.setItem("nova-auth-user", body.data.user.email);
+        sessionStorage.setItem("nova-role", body.data.user.role.toLowerCase());
         sessionStorage.setItem("nova-access-token", newToken);
         return newToken;
       }

@@ -120,6 +120,10 @@ export function evaluate4LayerCompatibility(selectedParts = {}, targetResolution
 
   // Layer 1: Physical & Interface
   const l1 = [];
+  if (cpu && !vga?.name && /\b\d{3,5}K?F\b/i.test(cpu.name)) {
+    missingRequiredSlots.push("VGA");
+    l1.push({ severity: "ERROR", code: "GPU_REQUIRED", message: "CPU hậu tố F/KF cần card đồ họa rời để xuất hình. Hãy chọn VGA." });
+  }
   const cpuSocket = detectSocket(cpu);
   const mbSocket = detectSocket(mb);
   if (cpu && mb && cpuSocket && mbSocket) {

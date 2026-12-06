@@ -369,7 +369,7 @@ export function BuilderPage() {
     const baseParts = { ...selectedParts };
     delete baseParts[activeCategoryModal];
     const errors = parts => evaluate4LayerCompatibility(parts).layers
-      .flatMap(layer => layer.findings.filter(f => f.severity === "ERROR").map(f => f.message));
+      .flatMap(layer => layer.findings.filter(f => f.severity === "ERROR" && f.code !== "GPU_REQUIRED").map(f => f.message));
     const existing = new Set(filterCompatibleOnly ? errors(baseParts) : []);
     const terms = searchText(searchQuery).trim().split(/\s+/).filter(Boolean);
     let list = rawModalPool.filter((item) => {
