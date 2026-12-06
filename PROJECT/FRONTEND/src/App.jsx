@@ -282,7 +282,7 @@ export default function App() {
             <Route
               path="/staff"
               element={
-                <RoleRoute allowedRoles={["staff"]}>
+                <RoleRoute allowedRoles={["staff", "manager"]}>
                   <StaffLayout />
                 </RoleRoute>
               }

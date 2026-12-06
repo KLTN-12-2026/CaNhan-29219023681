@@ -95,7 +95,6 @@ export function StaffSupportPage() {
   const [modalBusy, setModalBusy] = useState(false);
 
   useEffect(() => {
-    if (sessionStorage.getItem("nova-role")?.toLowerCase() !== "staff") return;
     let active = true;
     const update = () => updateSupportPresence(onlineActive).catch(error => {
       if (active) setFeedback({ type: "error", text: error.message });

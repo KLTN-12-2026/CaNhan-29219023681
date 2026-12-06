@@ -23,7 +23,7 @@ const RBAC_ROLES = [
   {
     key: "Manager",
     label: "Manager (Quản lý)",
-    desc: "Quản lý sản phẩm/kho, quản trị tri thức AI (/manager/ai), xem báo cáo doanh thu (/manager/reports).",
+    desc: "Có toàn bộ quyền của Nhân viên, đồng thời quản lý sản phẩm và tồn kho, quản trị dữ liệu AI và xem báo cáo kinh doanh.",
   },
   {
     key: "Admin",

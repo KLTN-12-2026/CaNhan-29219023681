@@ -53,6 +53,6 @@ public static class VietQrPayments
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
             return Results.Ok(ApiResponse<object>.Ok(new {id}));
-        }).RequireAuthorization(policy => policy.RequireRole("Staff"));
+        }).RequireAuthorization("StaffOperations");
     }
 }

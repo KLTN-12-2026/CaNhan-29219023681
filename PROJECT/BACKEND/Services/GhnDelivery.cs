@@ -174,7 +174,7 @@ public sealed class GhnDelivery(IConfiguration config, IHttpClientFactory client
             catch (GhnError e) { return Unavailable(e); }
         }).RequireAuthorization(p => p.RequireRole("Customer"));
 
-        app.MapPost("/api/staff/orders/{id:guid}/ghn", Dispatch).RequireAuthorization(p => p.RequireRole("Staff"));
+        app.MapPost("/api/staff/orders/{id:guid}/ghn", Dispatch).RequireAuthorization("StaffOperations");
     }
 
     private static IResult Unavailable(GhnError e) => Results.UnprocessableEntity(ApiResponse<object>.Fail(e.Message));

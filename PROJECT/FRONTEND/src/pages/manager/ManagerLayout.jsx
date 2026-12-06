@@ -1,5 +1,6 @@
+import { ManagerNavigation } from "./ManagerNavigation.jsx";
 import { useMemo, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { logoutAccount } from "../../services/api.js";
 import "../staff/staff.css";
 
@@ -65,34 +66,7 @@ export function ManagerLayout() {
           <button type="button" className="stf-mobile-close" onClick={() => setMobileMenuOpen(false)}>✕</button>
         </div>
 
-        <nav className="stf-nav">
-          <NavLink
-            to="/manager/reports"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">📈</span>
-            <span className="stf-nav-label">Báo cáo Kinh doanh</span>
-          </NavLink>
-
-          <NavLink
-            to="/manager/ai"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">🤖</span>
-            <span className="stf-nav-label">Quản trị AI &amp; Tri thức</span>
-          </NavLink>
-
-          <NavLink
-            to="/manager/products"
-            className={({ isActive }) => `stf-nav-item ${isActive ? "is-active" : ""}`}
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <span className="stf-nav-icon">🖥️</span>
-            <span className="stf-nav-label">Quản lý Sản phẩm</span>
-          </NavLink>
-        </nav>
+        <ManagerNavigation onNavigate={() => setMobileMenuOpen(false)} />
 
         <div className="stf-sidebar-foot">
           <Link to="/" className="stf-foot-link" onClick={() => setMobileMenuOpen(false)}>

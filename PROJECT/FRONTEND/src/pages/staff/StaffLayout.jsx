@@ -1,3 +1,4 @@
+import { ManagerNavigation } from "../manager/ManagerNavigation.jsx";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { fetchStaffOrders, fetchStaffTickets, logoutAccount } from "../../services/api.js";
@@ -20,7 +21,7 @@ function getCurrentStaffUser() {
     const rawUser = sessionStorage.getItem("nova-auth-user") || "";
     const parsedUser = rawUser.trim().startsWith("{") ? JSON.parse(rawUser) : null;
     const email = parsedUser?.email || profile?.email || (rawUser.includes("@") ? rawUser : "");
-    const role = (sessionStorage.getItem("nova-auth-role") || sessionStorage.getItem("nova-role") || parsedUser?.role || "staff").toLowerCase();
+    const role = (sessionStorage.getItem("nova-role") || sessionStorage.getItem("nova-auth-role") || parsedUser?.role || "staff").toLowerCase();
     return {
       fullName: profile?.fullName || parsedUser?.fullName || email.split("@")[0] || "Nhân viên PCSTORE",
       email,
@@ -171,13 +172,13 @@ export function StaffLayout() {
           />
         )}
 
-        <aside className={`stf-sidebar ${mobileMenuOpen ? "is-open" : ""}`} aria-label="Điều hướng nhân viên">
+        <aside className={`stf-sidebar ${mobileMenuOpen ? "is-open" : ""}`} aria-label={staffUser.role === "manager" ? "Điều hướng Quản lý" : "Điều hướng nhân viên"}>
           <div className="stf-sidebar-head">
             <div className="stf-brand-row">
               <span className="stf-brand-logo">PCS</span>
               <div>
                 <div className="stf-brand-name">PCSTORE.VN</div>
-                <span className="stf-workspace-tag">STAFF WORKSPACE</span>
+                <span className="stf-workspace-tag">{staffUser.role === "manager" ? "MANAGER WORKSPACE" : "STAFF WORKSPACE"}</span>
               </div>
             </div>
             <button
@@ -190,6 +191,7 @@ export function StaffLayout() {
             </button>
           </div>
 
+          {staffUser.role === "manager" ? <ManagerNavigation onNavigate={() => setMobileMenuOpen(false)} /> : (
           <nav className="stf-nav">
             <NavLink
               to="/staff/dashboard"
@@ -264,6 +266,7 @@ export function StaffLayout() {
               <span className="stf-nav-label">Tra cứu sản phẩm &amp; Tồn kho</span>
             </NavLink>
           </nav>
+          )}
 
           <div className="stf-sidebar-foot">
             <Link to="/" className="stf-foot-link" onClick={() => setMobileMenuOpen(false)}>

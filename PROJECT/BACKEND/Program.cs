@@ -96,7 +96,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             },
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy("StaffOperations", policy => policy.RequireRole("Staff", "Manager")));
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
                        ?? ["http://localhost:5173", "http://127.0.0.1:5173"])
@@ -1881,7 +1882,7 @@ app.MapGet("/api/admin/orders", async (
         .OrderByDescending(order => order.CreatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AdminOrderDto>>.Ok(orders.Select(ToAdminOrder).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPut("/api/admin/orders/{id:guid}/status", async (
     Guid id,
@@ -1925,7 +1926,7 @@ app.MapPut("/api/admin/orders/{id:guid}/status", async (
     await db.SaveChangesAsync(cancellationToken);
     await transaction.CommitAsync(cancellationToken);
     return Results.Ok(ApiResponse<AdminOrderDto>.Ok(ToAdminOrder(order), "Đã cập nhật trạng thái đơn hàng."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapGet("/api/staff/orders", async (
     ApplicationDbContext db,
@@ -1938,7 +1939,7 @@ app.MapGet("/api/staff/orders", async (
         .OrderByDescending(order => order.CreatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<StaffOrderDto>>.Ok(orders.Select(ToStaffOrder).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPut("/api/staff/orders/{id:guid}/status", async (
     Guid id,
@@ -2022,7 +2023,7 @@ app.MapPut("/api/staff/orders/{id:guid}/status", async (
     await db.SaveChangesAsync(cancellationToken);
     await transaction.CommitAsync(cancellationToken);
     return Results.Ok(ApiResponse<StaffOrderDto>.Ok(ToStaffOrder(order), "Đã cập nhật trạng thái đơn hàng."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 // UC09: Nhân viên tiếp nhận & tạo đơn hàng mới (có kiểm tra tồn kho + tính tiền server-side + audit log)
 app.MapPost("/api/staff/orders", async (
@@ -2146,7 +2147,7 @@ app.MapPost("/api/staff/orders", async (
 
     return Results.Created($"/api/staff/orders/{order.Id}",
         ApiResponse<StaffOrderDto>.Ok(ToStaffOrder(order), "Đã tiếp nhận và tạo đơn hàng thành công."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 // UC09: Gemini AI phân tích rủi ro, tóm tắt ghi chú & gợi ý phản hồi khách hàng
 app.MapPost("/api/orders/{id:guid}/ai-triage", async (
@@ -2168,7 +2169,7 @@ app.MapPost("/api/orders/{id:guid}/ai-triage", async (
     var dto = ToStaffOrder(order);
     var triage = await GeminiOrderAssistantService.TriageOrderAsync(dto, configuration, cancellationToken);
     return Results.Ok(ApiResponse<GeminiOrderTriageDto>.Ok(triage));
-}).RequireAuthorization(policy => policy.RequireRole("Staff")).RequireRateLimiting("chat");
+}).RequireAuthorization("StaffOperations").RequireRateLimiting("chat");
 
 // UC09: Lấy lịch sử Audit Trail của đơn hàng
 app.MapGet("/api/orders/{id:guid}/audit-logs", async (
@@ -2185,7 +2186,7 @@ app.MapGet("/api/orders/{id:guid}/audit-logs", async (
         .Select(log => new OrderAuditLogDto(log.Id, log.Action, log.LogLevel, log.CreatedAt))
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<OrderAuditLogDto>>.Ok(logs));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapGet("/api/staff/tickets", async (
     ApplicationDbContext db,
@@ -2197,7 +2198,7 @@ app.MapGet("/api/staff/tickets", async (
         .OrderByDescending(ticket => ticket.UpdatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<StaffTicketDto>>.Ok(tickets.Select(ToStaffTicket).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPost("/api/staff/tickets/{id:guid}/reply", async (
     Guid id,
@@ -2245,7 +2246,7 @@ app.MapPost("/api/staff/tickets/{id:guid}/reply", async (
         message.Sender = sender;
     }
     return Results.Ok(ApiResponse<StaffTicketDto>.Ok(ToStaffTicket(ticket), "Đã gửi phản hồi cho khách hàng."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPut("/api/staff/tickets/{id:guid}/resolve", async (
     Guid id,
@@ -2272,7 +2273,7 @@ app.MapPut("/api/staff/tickets/{id:guid}/resolve", async (
     db.SystemAuditLogs.Add(AuditTrail.Write(TryGetUserId(principal), $"Hoàn tất phiếu hỗ trợ {ticket.Id}", null));
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<StaffTicketDto>.Ok(ToStaffTicket(ticket), "Đã đánh dấu hoàn tất hỗ trợ."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 // ============================================================================
 // UC10: Tư vấn & Hỗ trợ khách hàng (Customer Tickets, Helpdesk 360°, Specs JSONB, RMA)
@@ -2336,7 +2337,7 @@ async Task<IResult> CreateSupportTicketAsync(
     await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(84192013)", cancellationToken);
     var staff = await db.Database.SqlQueryRaw<Guid>("""
         SELECT u.id AS "Value" FROM users u
-        WHERE u.is_active AND lower(u.role) = 'staff'
+        WHERE u.is_active AND lower(u.role) IN ('staff', 'manager')
           AND EXISTS (SELECT 1 FROM support_presence p JOIN user_sessions s ON s.id = p.session_id
                       WHERE s.user_id = u.id AND p.available_until > now() AND s.expires_at > now())
         ORDER BY (SELECT max(t.created_at) FROM support_tickets t WHERE t.assigned_staff_id = u.id) NULLS FIRST, u.id
@@ -2413,7 +2414,7 @@ app.MapGet("/api/v1/support/tickets/{id:guid}/attachment", async (
     Guid id, ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken cancellationToken) =>
 {
     var userId = GetUserId(principal);
-    var isStaff = principal.IsInRole("Staff");
+    var isStaff = principal.IsInRole("Staff") || principal.IsInRole("Manager");
     var attachment = await db.SupportAttachments.AsNoTracking()
         .Where(item => item.TicketId == id && (isStaff || item.Ticket.UserId == userId))
         .Select(item => new { item.Content, item.ContentType, item.Ticket.AttachmentName })
@@ -2502,9 +2503,9 @@ app.MapPut("/api/v1/staff/support/presence", async (bool online, ClaimsPrincipal
         ON CONFLICT(session_id) DO UPDATE SET available_until = excluded.available_until
         """, token);
     return Results.Ok(ApiResponse<object>.Ok(new { online }));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
-// Staff Helpdesk v1 endpoints (RBAC: Staff / Manager / Admin)
+// Staff Helpdesk v1 endpoints (RBAC: Staff / Manager)
 app.MapGet("/api/v1/admin/support/tickets", async (
     ApplicationDbContext db,
     CancellationToken cancellationToken) =>
@@ -2515,7 +2516,7 @@ app.MapGet("/api/v1/admin/support/tickets", async (
         .OrderByDescending(t => t.UpdatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<StaffTicketDto>>.Ok(tickets.Select(ToStaffTicket).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapGet("/api/v1/admin/support/tickets/{ticketId:guid}/details", async (
     Guid ticketId,
@@ -2580,7 +2581,7 @@ app.MapGet("/api/v1/admin/support/tickets/{ticketId:guid}/details", async (
         linkedRmas);
 
     return Results.Ok(ApiResponse<StaffTicketDetails360Dto>.Ok(dto));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPost("/api/v1/admin/support/tickets/{ticketId:guid}/reply", async (
     Guid ticketId,
@@ -2625,7 +2626,7 @@ app.MapPost("/api/v1/admin/support/tickets/{ticketId:guid}/reply", async (
 
     if (sender is not null) message.Sender = sender;
     return Results.Ok(ApiResponse<StaffTicketDto>.Ok(ToStaffTicket(ticket), "Đã gửi phản hồi cho khách hàng."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPut("/api/v1/admin/support/tickets/{ticketId:guid}/notes", async (
     Guid ticketId,
@@ -2642,7 +2643,7 @@ app.MapPut("/api/v1/admin/support/tickets/{ticketId:guid}/notes", async (
     ticket.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<object>.Ok(new { ticket.Id, ticket.ResolutionNotes }, "Đã lưu ghi chú nội bộ."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPut("/api/v1/admin/support/tickets/{ticketId:guid}/close", async (
     Guid ticketId,
@@ -2670,7 +2671,7 @@ app.MapPut("/api/v1/admin/support/tickets/{ticketId:guid}/close", async (
     db.SystemAuditLogs.Add(AuditTrail.Write(TryGetUserId(principal), $"Đóng phiếu hỗ trợ #TK-{ticket.Id.ToString("N")[..6].ToUpperInvariant()}: {notes}", null));
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(ApiResponse<StaffTicketDto>.Ok(ToStaffTicket(ticket), "Đã hoàn tất phiếu hỗ trợ."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapGet("/api/v1/admin/products/specifications", async (
     string? category,
@@ -2733,7 +2734,7 @@ app.MapGet("/api/v1/admin/products/specifications", async (
     }
 
     return Results.Ok(ApiResponse<IReadOnlyList<ProductSpecLookupDto>>.Ok(mapped.Take(60).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPost("/api/v1/admin/support/rma/create", async (
     CreateStaffRmaRequest request,
@@ -2838,7 +2839,7 @@ app.MapPost("/api/v1/admin/support/rma/create", async (
                 instructions,
                 rma.CreatedAt),
             $"Đã tạo phiếu RMA {rmaCode} thành công."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 // ============================================================================
 // UC12: Quản lý dữ liệu AI tư vấn (RBAC: CHỈ Manager)
@@ -4349,7 +4350,7 @@ app.MapGet("/api/staff/assembly-requests", async (
     var requests = await db.AssemblyRequests.AsNoTracking().OrderByDescending(item => item.CreatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(ApiResponse<IReadOnlyList<AssemblyRequestDto>>.Ok(requests.Select(ToAssemblyRequest).ToList()));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPut("/api/staff/assembly-requests/{id:guid}/status", async (
     Guid id, UpdateAssemblyStatusRequest request, ClaimsPrincipal principal,
@@ -4377,7 +4378,7 @@ app.MapPut("/api/staff/assembly-requests/{id:guid}/status", async (
     var item = await db.AssemblyRequests.AsNoTracking().SingleAsync(item => item.Id == id, cancellationToken);
     await transaction.CommitAsync(cancellationToken);
     return Results.Ok(ApiResponse<AssemblyRequestDto>.Ok(ToAssemblyRequest(item), "Đã cập nhật yêu cầu lắp ráp."));
-}).RequireAuthorization(policy => policy.RequireRole("Staff"));
+}).RequireAuthorization("StaffOperations");
 
 app.MapPost("/api/ai/build", async (
     BuildSuggestionRequest request,
