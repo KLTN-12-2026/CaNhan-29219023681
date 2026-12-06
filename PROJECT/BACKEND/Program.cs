@@ -1024,9 +1024,17 @@ app.MapDelete("/api/v1/users/addresses/{id:guid}", async (
 
 if (app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists)
 {
-    app.UseStaticFiles();
+    var storefrontFiles = new StaticFileOptions
+    {
+        OnPrepareResponse = context =>
+        {
+            if (context.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase))
+                context.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    };
+    app.UseStaticFiles(storefrontFiles);
     app.MapFallback("/api/{**path}", () => Results.NotFound());
-    app.MapFallbackToFile("index.html");
+    app.MapFallbackToFile("index.html", storefrontFiles);
 }
 else
 {
