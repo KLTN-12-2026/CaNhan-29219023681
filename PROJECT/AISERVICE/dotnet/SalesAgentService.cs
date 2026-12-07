@@ -182,6 +182,7 @@ public static class SalesAgentService
         Func<string, string, Task> emitEvent,
         CancellationToken ct)
     {
+        var budget = AiConsultantService.BuilderBudget(long.MaxValue, prompt);
         var toolsUsed = new List<string>();
         var foundProducts = new List<ProductDto>();
         var cartAddedProducts = new List<ProductDto>();
@@ -204,7 +205,8 @@ public static class SalesAgentService
             var answer = CatalogConversation.OfflineAnswer(prompt, catalog, previous);
             if (answer is not null) return answer;
             var ids = await CatalogRetrieval.FindAsync(db, prompt, ct);
-            var matches = ids.Take(4).Join(catalog, id => id, p => p.Id, (_, p) => p);
+            var matches = ids.Join(catalog, id => id, p => p.Id, (_, p) => p)
+                .Where(p => p.Price <= budget).Take(4).ToArray();
             var localAnswer = await LocalChat.Answer(prompt, recentMessages.ToArray(), lastAnswer, matches, previous, config, ct);
             if (!string.IsNullOrWhiteSpace(localAnswer)) return localAnswer;
             var products = matches.DistinctBy(product => product.Id).Take(3).ToArray();
@@ -245,6 +247,22 @@ public static class SalesAgentService
                 await StreamChunks(buildOutcome.Reply, emitEvent);
                 RecordTurn(sessionId, prompt, buildOutcome.Reply);
                 return new SalesAgentResult(buildOutcome.Reply, buildOutcome, [], [], null, ["pc_builder_4layer"]);
+            }
+
+            var foldedPrompt = BuildPreferences.Fold(prompt);
+            if (budget != long.MaxValue && (foldedPrompt.Contains("van phong") || foldedPrompt.Contains("office")))
+            {
+                var officePc = catalog
+                    .Where(p => p.IsAvailable() && p.Price <= budget
+                        && BuildPreferences.Fold(p.Category?.Name ?? "") == "pc van phong")
+                    .OrderBy(p => p.Price)
+                    .FirstOrDefault();
+                var reply = officePc is null ? buildOutcome.Reply :
+                    $"PC văn phòng phù hợp ngân sách {budget:N0} ₫: {officePc.Name} — {officePc.Price:N0} ₫.";
+                await StreamChunks(reply, emitEvent);
+                RecordTurn(sessionId, prompt, reply);
+                return new SalesAgentResult(reply, null,
+                    officePc is null ? [] : [CatalogMapper.ToProductDto(officePc)], [], null, []);
             }
         }
 

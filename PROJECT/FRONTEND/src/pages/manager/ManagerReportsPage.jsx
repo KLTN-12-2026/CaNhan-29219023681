@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   downloadBusinessReport,
@@ -37,27 +37,50 @@ export function ManagerReportsPage() {
   const [toast, setToast] = useState({ type: "", text: "" });
   const [hoveredIdx, setHoveredIdx] = useState(null);
 
-  const loadReports = useCallback(async () => {
-    if (period === "CUSTOM" && (!fromDate || !toDate)) return;
-    setLoading(true);
-    setToast({ type: "", text: "" });
-    try {
-      const [dash, ai] = await Promise.all([
-        fetchBusinessDashboardReport({ period, from: fromDate, to: toDate }),
-        fetchAiAnalyticsReport({ period, from: fromDate, to: toDate }),
-      ]);
-      setDashboard(dash);
-      setAiReport(ai);
-    } catch (err) {
-      setToast({ type: "error", text: err?.message || "Không thể tải dữ liệu báo cáo kinh doanh." });
-    } finally {
-      setLoading(false);
-    }
-  }, [period, fromDate, toDate]);
+  const hasReportPeriod = period !== "CUSTOM" || Boolean(fromDate && toDate);
 
   useEffect(() => {
-    loadReports();
-  }, [loadReports]);
+    let current = true;
+    if (!hasReportPeriod) {
+      setLoading(false);
+      setDashboard(null);
+      setAiReport(null);
+      return;
+    }
+
+    setLoading(true);
+    setToast({ type: "", text: "" });
+    const params = { period, from: fromDate, to: toDate };
+    Promise.all([fetchBusinessDashboardReport(params), fetchAiAnalyticsReport(params)])
+      .then(([dash, ai]) => {
+        if (!current) return;
+        setDashboard(dash);
+        setAiReport(ai);
+      })
+      .catch((err) => {
+        if (!current) return;
+        setDashboard(null);
+        setAiReport(null);
+        setToast({ type: "error", text: err?.message || "Không thể tải dữ liệu báo cáo kinh doanh." });
+      })
+      .finally(() => { if (current) setLoading(false); });
+
+    return () => { current = false; };
+  }, [period, fromDate, toDate, hasReportPeriod]);
+
+  function applyCustomDates(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const from = data.get("from");
+    const to = data.get("to");
+    if (from > to) {
+      setToast({ type: "error", text: "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." });
+      return;
+    }
+    setToast({ type: "", text: "" });
+    setFromDate(from);
+    setToDate(to);
+  }
 
   async function handleExport(format) {
     setExporting(format);
@@ -132,21 +155,12 @@ export function ManagerReportsPage() {
             </button>
           ))}
           {period === "CUSTOM" && (
-            <div className="uc13-custom-dates">
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                aria-label="Từ ngày"
-              />
+            <form className="uc13-custom-dates" onSubmit={applyCustomDates}>
+              <input type="date" name="from" required defaultValue={fromDate} aria-label="Từ ngày" />
               <span>→</span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                aria-label="Đến ngày"
-              />
-            </div>
+              <input type="date" name="to" required defaultValue={toDate} aria-label="Đến ngày" />
+              <button className="uc13-period-pill" type="submit">Áp dụng</button>
+            </form>
           )}
         </div>
 
@@ -154,7 +168,7 @@ export function ManagerReportsPage() {
           <button
             type="button"
             className="uc13-btn-pdf"
-            disabled={Boolean(exporting)}
+            disabled={Boolean(exporting) || !hasReportPeriod || loading}
             onClick={() => handleExport("PDF")}
           >
             {exporting === "PDF" ? "Đang xuất…" : "📄 Xuất file PDF"}
@@ -162,7 +176,7 @@ export function ManagerReportsPage() {
           <button
             type="button"
             className="uc13-btn-excel"
-            disabled={Boolean(exporting)}
+            disabled={Boolean(exporting) || !hasReportPeriod || loading}
             onClick={() => handleExport("EXCEL")}
           >
             {exporting === "EXCEL" ? "Đang xuất…" : "📊 Xuất file Excel báo cáo"}

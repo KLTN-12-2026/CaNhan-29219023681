@@ -47,6 +47,8 @@ function makeEmptyForm(defaultCategoryId = "") {
   };
 }
 
+const isLowStock = (product) => product.isActive && Number(product.inStock ?? 0) <= 5;
+
 export function ManagerProductsPage() {
   const { productId } = useParams();
   const navigate = useNavigate();
@@ -133,7 +135,7 @@ export function ManagerProductsPage() {
       }
       if (statusFilter === "active" && !p.isActive) return false;
       if (statusFilter === "inactive" && p.isActive) return false;
-      if (lowStockOnly && Number(p.inStock ?? 0) >= 5) return false;
+      if (lowStockOnly && !isLowStock(p)) return false;
       if (q) {
         const hay = `${p.name || ""} ${p.id || ""} ${p.category || ""} ${p.socket || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -367,7 +369,7 @@ export function ManagerProductsPage() {
     }
   }
 
-  const lowStockCount = products.filter((p) => Number(p.inStock ?? 0) < 5).length;
+  const lowStockCount = products.filter(isLowStock).length;
 
   return (
     <div className="stf-page">
@@ -447,7 +449,7 @@ export function ManagerProductsPage() {
                 else setSearchParams({}, { replace: true });
               }}
             >
-              ⚠ Tồn kho thấp &lt; 5 ({lowStockCount})
+              ⚠ Tồn kho thấp ≤ 5 ({lowStockCount})
             </button>
 
             {selectedIds.length > 0 && (
