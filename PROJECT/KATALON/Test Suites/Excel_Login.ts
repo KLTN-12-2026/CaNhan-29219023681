@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TestSuiteEntity>
+  <description>Mỗi dòng Excel là một lượt kiểm thử</description>
+  <name>Excel_Login</name>
+  <isRerun>false</isRerun>
+  <numberOfRerun>0</numberOfRerun>
+  <pageLoadTimeout>30</pageLoadTimeout>
+  <pageLoadTimeoutDefault>true</pageLoadTimeoutDefault>
+  <rerunFailedTestCasesOnly>false</rerunFailedTestCasesOnly>
+  <testSuiteGuid>ff1b6b11-30c4-427a-b5e4-1f47e857262d</testSuiteGuid>
+  <testCaseLink>
+    <guid>ee1a77dc-d7ce-433f-a87a-a1ad348b0a92</guid>
+    <isReuseDriver>false</isReuseDriver>
+    <isRun>true</isRun>
+    <testCaseId>Test Cases/10_ExcelLogin</testCaseId>
+    <usingDataBindingAtTestSuiteLevel>true</usingDataBindingAtTestSuiteLevel>
+    <testDataLink>
+      <combinationType>ONE</combinationType>
+      <id>922e048f-0e84-466f-bb81-e713b60cd93b</id>
+      <iterationEntity>
+        <iterationType>ALL</iterationType>
+        <value />
+      </iterationEntity>
+      <testDataId>Data Files/ExcelLogin</testDataId>
+    </testDataLink>
+    <variableLink>
+      <testDataLinkId>922e048f-0e84-466f-bb81-e713b60cd93b</testDataLinkId>
+      <type>DATA_COLUMN</type>
+      <value>caseId</value>
+      <variableId>7e6dd151-5e08-44ce-bade-f557e5b6e237</variableId>
+    </variableLink>
+    <variableLink>
+      <testDataLinkId>922e048f-0e84-466f-bb81-e713b60cd93b</testDataLinkId>
+      <type>DATA_COLUMN</type>
+      <value>scenario</value>
+      <variableId>d6c56b89-6a5e-42f6-9ac5-1424e1561d36</variableId>
+    </variableLink>
+    <variableLink>
+      <testDataLinkId>922e048f-0e84-466f-bb81-e713b60cd93b</testDataLinkId>
+      <type>DATA_COLUMN</type>
+      <value>email</value>
+      <variableId>b830c171-ccd5-4f3c-94e4-9c18b3455293</variableId>
+    </variableLink>
+    <variableLink>
+      <testDataLinkId>922e048f-0e84-466f-bb81-e713b60cd93b</testDataLinkId>
+      <type>DATA_COLUMN</type>
+      <value>password</value>
+      <variableId>ad913278-3e77-437b-8aa9-c6e39bad5dc7</variableId>
+    </variableLink>
+    <variableLink>
+      <testDataLinkId>922e048f-0e84-466f-bb81-e713b60cd93b</testDataLinkId>
+      <type>DATA_COLUMN</type>
+      <value>checkType</value>
+      <variableId>819e75c8-7b9d-480c-b540-092495a9ef4b</variableId>
+    </variableLink>
+    <variableLink>
+      <testDataLinkId>922e048f-0e84-466f-bb81-e713b60cd93b</testDataLinkId>
+      <type>DATA_COLUMN</type>
+      <value>expectedPath</value>
+      <variableId>10ea0b77-24a4-4752-90b7-59b3cce9dd87</variableId>
+    </variableLink>
+    <variableLink>
+      <testDataLinkId>922e048f-0e84-466f-bb81-e713b60cd93b</testDataLinkId>
+      <type>DATA_COLUMN</type>
+      <value>expectedRole</value>
+      <variableId>93a9a3b7-3d13-4c8e-b5f9-c70b6ba2423b</variableId>
+    </variableLink>
+    <variableLink>
+      <testDataLinkId>922e048f-0e84-466f-bb81-e713b60cd93b</testDataLinkId>
+      <type>DATA_COLUMN</type>
+      <value>expectedText</value>
+      <variableId>89cea059-545f-4953-8fbf-6d2a6091c8dc</variableId>
+    </variableLink>
+  </testCaseLink>
+</TestSuiteEntity>

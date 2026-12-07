@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<DataFileEntity>
+  <description>Dữ liệu kiểm thử đăng nhập</description>
+  <name>ExcelLogin</name>
+  <tag />
+  <connectionProperties />
+  <containsHeaders>true</containsHeaders>
+  <csvSeperator />
+  <dataFileGUID>73a70834-aa8c-49e9-ba16-f91e5d0cdba3</dataFileGUID>
+  <dataSourceUrl>Fixtures/NovaPC-Login.xlsx</dataSourceUrl>
+  <driver>ExcelFile</driver>
+  <isInternalPath>true</isInternalPath>
+  <query />
+  <secureUserAccount>false</secureUserAccount>
+  <sheetName>Login</sheetName>
+  <usingGlobalDBSetting>false</usingGlobalDBSetting>
+</DataFileEntity>
